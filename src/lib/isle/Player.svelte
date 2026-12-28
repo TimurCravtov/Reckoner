@@ -5,11 +5,13 @@
   interface Props {
     music: Music
     cover: string
-    /** Something was done, so it is worth looking again. */
-    onchange: () => void
+    /** What is now so, before the app itself says it. */
+    onchange: (now: Partial<Music>) => void
+    /** The app was asked, so it is worth looking again. */
+    onasked: () => void
   }
 
-  let { music, cover, onchange }: Props = $props()
+  let { music, cover, onchange, onasked }: Props = $props()
 
   /** Where the pointer holds the knob, until it is let go. */
   let held = $state<number | null>(null)
@@ -17,18 +19,18 @@
 
   async function press(what: 'toggle' | 'next' | 'previous') {
     // The button answers at once; the app takes a moment.
-    if (what === 'toggle') music.playing = !music.playing
+    if (what === 'toggle') onchange({ playing: !music.playing })
     await control(what).catch(() => {})
-    onchange()
+    onasked()
   }
 
   async function seek() {
     if (held === null) return
     const to = held
-    music.position = to
+    onchange({ position: to })
     await control('seek', to).catch(() => {})
     held = null
-    onchange()
+    onasked()
   }
 </script>
 

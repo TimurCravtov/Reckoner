@@ -11,7 +11,7 @@ mod stops;
 mod tasks;
 mod zips;
 
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Wry};
 
 /// Made here and not by Tauri itself, as at sign-in it starts without one.
 fn open_window(app: &AppHandle) -> tauri::Result<()> {
@@ -45,7 +45,6 @@ pub fn run() {
             std::thread::spawn(zips::clean);
             #[cfg(desktop)]
             {
-                app.manage(isle::Room::default());
                 ready::set_up(app.handle())?;
                 if std::env::args().any(|arg| arg == ready::QUIET) {
                     return Ok(());
@@ -63,6 +62,8 @@ pub fn run() {
             files::open_file,
             files::open_link,
             #[cfg(desktop)]
+            isle::isle_area,
+            #[cfg(desktop)]
             isle::isle_room,
             #[cfg(desktop)]
             isle::isle_look,
@@ -75,7 +76,9 @@ pub fn run() {
             #[cfg(desktop)]
             isle::isle_reckoner,
             #[cfg(desktop)]
-            isle::isle_off,
+            isle::isle_turn,
+            #[cfg(desktop)]
+            isle::isle_is_on,
             places::places,
             places::drive_space,
             search::search_files,

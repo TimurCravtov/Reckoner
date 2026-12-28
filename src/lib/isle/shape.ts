@@ -1,8 +1,17 @@
-// How big the island is, and how it says things. Nothing here knows about the page, so it can be tested on its own.
+// How big the island is, where it sticks, and how it says things. Nothing here knows about the page, so it can be
+// tested on its own. Places are measured from the corner of the part of the screen that is free for windows.
 
 export interface Size {
   width: number
   height: number
+}
+
+export type Side = 'top' | 'bottom' | 'left' | 'right'
+
+/** Where it sticks: `at` is how far along that side its middle is, from 0 to 1. */
+export interface Spot {
+  side: Side
+  at: number
 }
 
 export interface Mood {
@@ -14,16 +23,64 @@ export interface Mood {
   music: boolean
 }
 
-export function shapeOf({ open, choosing, peeking, music }: Mood): Size {
-  if (open) return { width: 384, height: choosing ? 340 : music ? 208 : 156 }
+const OPEN = 384
+const TALLEST = 340
+/** Across the drop it turns into while it is dragged. */
+export const DROP = 64
+
+export const lies = (side: Side) => side === 'top' || side === 'bottom'
+
+export function shapeOf({ open, choosing, peeking, music }: Mood, side: Side): Size {
+  if (open) return { width: OPEN, height: choosing ? TALLEST : music ? 208 : 156 }
   if (peeking && music) return { width: 330, height: 52 }
+  if (!lies(side)) return music ? { width: 36, height: 82 } : { width: 38, height: 88 }
   return music ? { width: 216, height: 34 } : { width: 124, height: 30 }
 }
 
-/** The window needs more: the shape stands off the edge, swings past its size, and throws a shadow once it is open. */
-export function roomFor({ width, height }: Size): Size {
-  const big = height > 60
-  return { width: width + (big ? 60 : 16), height: height + (big ? 46 : 14) }
+/** The window needs more: the shape runs out along the edge, swings past its size, and throws a shadow once it is big. */
+export function roomFor({ width, height }: Size, side: Side): Size {
+  const big = width > 220
+  const [along, away] = big ? [64, 44] : [38, 10]
+  return lies(side) ? { width: width + along, height: height + away } : { width: width + away, height: height + along }
+}
+
+const between = (value: number, least: number, most: number) => (most < least ? (least + most) / 2 : Math.min(most, Math.max(least, value)))
+
+/** How far along its side the middle is. Not so near a corner that it could not open there. */
+export function along({ side, at }: Spot, area: Size): number {
+  const [length, most] = lies(side) ? [area.width, OPEN] : [area.height, TALLEST]
+  return between(at * length, most / 2 + 32, length - most / 2 - 32)
+}
+
+/** The part of the screen the window is there for, so that a shape of this size sits on its spot, in the middle of its side. */
+export function windowFor(spot: Spot, shape: Size, area: Size) {
+  const { width, height } = roomFor(shape, spot.side)
+  const middle = along(spot, area)
+  const x = lies(spot.side) ? middle - width / 2 : spot.side === 'left' ? 0 : area.width - width
+  const y = lies(spot.side) ? (spot.side === 'top' ? 0 : area.height - height) : middle - height / 2
+  return { x, y, width, height }
+}
+
+/** How far a point is from each side, the nearest first. */
+export function sides(x: number, y: number, area: Size): [Side, number][] {
+  const far: [Side, number][] = [['top', y], ['bottom', area.height - y], ['left', x], ['right', area.width - x]]
+  return far.sort((a, b) => a[1] - b[1])
+}
+
+/** The spot nearest to a point. */
+export function spotAt(x: number, y: number, area: Size): Spot {
+  const side = sides(x, y, area)[0]![0]
+  const spot = { side, at: lies(side) ? x / area.width : y / area.height }
+  return { side, at: along(spot, area) / (lies(side) ? area.width : area.height) }
+}
+
+/** The middle of a drop that just touches its spot. */
+export function touching(spot: Spot, area: Size): { x: number; y: number } {
+  const middle = along(spot, area)
+  const off = DROP / 2
+  if (spot.side === 'top') return { x: middle, y: off }
+  if (spot.side === 'bottom') return { x: middle, y: area.height - off }
+  return { x: spot.side === 'left' ? off : area.width - off, y: middle }
 }
 
 /** 187 becomes "3:07". */

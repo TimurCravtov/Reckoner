@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { places } from './lib/backend/files'
+  import { isleIsOn, onIsle, turnIsle } from './lib/backend/isle'
   import { actions, askDelete, confirmDelete, newFolder, startRename, zoom } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
@@ -20,6 +21,8 @@
 
   let access = $state(android?.hasAccess() ?? true)
   let failed = $state('')
+  /** Whether the island is there, or null where there is none. */
+  let isle = $state<boolean | null>(null)
 
   async function start() {
     explorer.openTab()
@@ -32,6 +35,10 @@
 
   onMount(() => {
     if (access) start()
+    if (isAndroid) return
+    isleIsOn().then((on) => (isle = on), () => {})
+    const heard = onIsle((on) => (isle = on))
+    return () => heard.then((stop) => stop(), () => {})
   })
 
   // Back from somewhere else: the folder may have changed. (Or, on a phone, access was just granted.)
@@ -126,7 +133,11 @@
 {:else}
   <div class="window">
     <aside style:width="{settings.navWidth}px">
-      <div class="brand" data-tauri-drag-region><Logo /> Reckoner</div>
+      <div class="brand" data-tauri-drag-region><Logo /> <span data-tauri-drag-region>Reckoner</span>
+        {#if isle !== null}
+          <button class={['isle', { on: isle }]} title={isle ? 'Remove the island' : 'Show the island'} aria-label="Island" aria-pressed={isle} onclick={() => turnIsle(!isle)}><i></i></button>
+        {/if}
+      </div>
       <NavPane />
     </aside>
     <Splitter width={settings.navWidth} side="left" onresize={(width) => (settings.navWidth = width)} />
@@ -184,6 +195,46 @@
     font-size: 14px;
     font-weight: 600;
   }
+  .brand span {
+    flex: 1;
+  }
+  /* A small screen with the island on its edge. */
+  .isle {
+    display: grid;
+    width: 30px;
+    height: 26px;
+    margin-right: 4px;
+    padding: 0;
+    color: var(--muted);
+    place-items: center;
+  }
+  .isle i {
+    position: relative;
+    width: 18px;
+    height: 13px;
+    border: 1.4px solid currentColor;
+    border-radius: 3px;
+  }
+  .isle i::before {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 8px;
+    height: 4px;
+    border-radius: 0 0 3px 3px;
+    background: currentColor;
+    content: '';
+    scale: 1 0;
+    transform-origin: 50% 0;
+    transition: scale 260ms cubic-bezier(0.3, 1.8, 0.5, 1);
+    translate: -50% 0;
+  }
+  .isle.on {
+    color: var(--accent);
+  }
+  .isle.on i::before {
+    scale: 1;
+  }
   .brand > :global(svg) {
     flex: none;
     width: 26px;
@@ -211,6 +262,9 @@
     .brand {
       padding-left: 13px;
       font-size: 0;
+    }
+    .isle {
+      display: none;
     }
     .window > :global([role='separator']) {
       display: none;

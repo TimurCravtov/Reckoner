@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -71,6 +71,10 @@ fn turn(app: &AppHandle, on: bool) {
 /// The line about the island in the tray's menu.
 struct IsleTick(CheckMenuItem<Wry>);
 
+pub fn isle_wanted(app: &AppHandle) -> bool {
+    wanted(app, ISLE)
+}
+
 /// Shows the island or takes it away, and keeps it so.
 pub fn turn_isle(app: &AppHandle, on: bool) {
     remember(app, ISLE, on);
@@ -83,6 +87,8 @@ pub fn turn_isle(app: &AppHandle, on: bool) {
             eprintln!("Cannot show the island: {e}");
         }
         let _ = app.state::<IsleTick>().0.set_checked(on);
+        // For the button in Reckoner's own window.
+        let _ = app.emit("isle", on);
     });
 }
 
@@ -100,7 +106,7 @@ pub fn set_up(app: &AppHandle) -> tauri::Result<()> {
     }
     let open = MenuItem::with_id(app, "open", "Open Reckoner", true, None::<&str>)?;
     let key = CheckMenuItem::with_id(app, "key", "Open with Win + Alt + E", true, stays(app), None::<&str>)?;
-    let isle = CheckMenuItem::with_id(app, "isle", "Island at the top", true, wanted(app, ISLE), None::<&str>)?;
+    let isle = CheckMenuItem::with_id(app, "isle", "Island", true, wanted(app, ISLE), None::<&str>)?;
     app.manage(IsleTick(isle.clone()));
     // The dev app is nothing without its dev server, so it cannot start by itself.
     let starts = CheckMenuItem::with_id(app, "start", "Start with Windows", !cfg!(debug_assertions), app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;

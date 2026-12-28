@@ -1,15 +1,19 @@
 <script lang="ts">
-  // The island at the top of the screen: the time, or the music that plays. A click opens it.
+  // The island at the edge of the screen: the time, or the music that plays. A click opens it. Dragged, it is a drop of
+  // water that sticks to the side it comes near.
   import { onMount } from 'svelte'
   import { openFile } from '../backend/files'
-  import { cover as readCover, look, makeRoom, openReckoner, shortcuts, turnOff, type Music, type Shortcut } from '../backend/isle'
+  import { cover as readCover, look, makeRoom, openReckoner, readArea, shortcuts, turnIsle, type Area, type Music, type Shortcut } from '../backend/isle'
+  import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
   import Player from './Player.svelte'
-  import { roomFor, shapeOf } from './shape'
+  import { DROP, lies, shapeOf, sides, spotAt, touching, windowFor, type Size, type Spot } from './shape'
 
   /** As many as fit in a line, beside Reckoner and the button that adds more. */
   const MOST = 6
+  /** Which way it goes when it collapses: to its side. */
+  const FOLD = { top: 'chevronUp', bottom: 'chevronDown', left: 'chevronLeft', right: 'chevron' } as const
   /** How long the shape takes to settle, a little more than its transition. */
   const SETTLE = 520
 
@@ -33,28 +37,200 @@
   const choices = $derived([...apps, ...known.all.filter((app) => !apps.some((a) => a.path === app.path || a.name === app.name))])
 
   const time = $derived(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+  /** One above the other, where it is narrow. */
+  const [hours, minutes] = $derived(time.split(/\D+/))
   const day = $derived(now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))
 
-  const wanted = $derived(shapeOf({ open, choosing, peeking, music: !!music }))
-  let shape = $state(shapeOf({ open: false, choosing: false, peeking: false, music: false }))
+  let area = $state.raw<Area>({ screen: '', width: 0, height: 0, pointer: [0, 0] })
+  let spot = $state.raw<Spot & { screen: string }>({ side: 'top', at: 0.5, screen: '', ...JSON.parse(localStorage.getItem('isle-spot') ?? 'null') })
+  /** In hand or on its way to a side, when it is a drop, and then for as long as it splashes. */
+  let phase = $state<'stuck' | 'held' | 'flying' | 'splashing' | 'gone'>('stuck')
+  const loose = $derived(phase === 'held' || phase === 'flying' || phase === 'gone')
+  /** The middle of the drop. */
+  let drop = $state({ x: 0, y: 0 })
+  let speed = $state({ x: 0, y: 0 })
+  /** Between two screens: the window is not there yet. */
+  let crossing = $state(false)
+  /** Held over the cross. */
+  let doomed = $state(false)
 
-  // The window grows before the shape does and shrinks after it, so that the shape is never cut off.
+  let innerWidth = $state(0)
+  let innerHeight = $state(0)
+  /** Whether the window has all of the screen it belongs on. It does, but for when it goes to another. */
+  const full = $derived(area.width > 0 && innerWidth >= area.width - 2 && innerHeight >= area.height - 2)
+
+  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, choosing, peeking, music: !!music }, spot.side))
+  let shape = $state.raw<Size>({ width: 0, height: 0 })
+  /** As `shape`, but nothing runs again when it changes. */
+  let shapeNow: Size = { width: 0, height: 0 }
+
+  // Only a part of the window is really there. It grows before the shape does and shrinks after it, so that the shape is
+  // never cut off.
   $effect(() => {
-    const { width, height } = wanted
-    const room = roomFor({ width, height })
+    const next = wanted
+    if (!area.width) return
+    const become = () => (shape = shapeNow = next)
+    if (phase !== 'stuck') {
+      makeRoom(area.screen, { x: 0, y: 0, width: area.width, height: area.height })
+      become()
+      return
+    }
+    const most = { width: Math.max(next.width, shapeNow.width), height: Math.max(next.height, shapeNow.height) }
     let gone = false
-    const before = roomFor(shapeNow)
-    makeRoom(Math.max(room.width, before.width), Math.max(room.height, before.height)).then(() => {
-      if (!gone) requestAnimationFrame(() => gone || (shape = shapeNow = { width, height }))
-    })
-    const timer = setTimeout(() => makeRoom(room.width, room.height), SETTLE)
+    makeRoom(area.screen, windowFor(spot, most, area)).then(() => requestAnimationFrame(() => gone || become()))
+    const timer = setTimeout(() => makeRoom(area.screen, windowFor(spot, next, area)), SETTLE)
     return () => {
       gone = true
       clearTimeout(timer)
     }
   })
-  /** As `shape`, but nothing runs again when it changes. */
-  let shapeNow = shapeOf({ open: false, choosing: false, peeking: false, music: false })
+
+  /** Where it is in the window: against its side, or anywhere while it is a drop. */
+  const place = $derived.by(() => {
+    if (loose) return `left: ${drop.x}px; top: ${drop.y}px; translate: -50% -50%`
+    const { x, y } = touching(spot, area)
+    if (lies(spot.side)) return `left: ${x}px; ${spot.side}: 0; translate: -50% 0`
+    return `top: ${y}px; ${spot.side}: 0; translate: 0 -50%`
+  })
+
+  /** Water stretches the way it goes, and gets thinner for it. */
+  const stretch = $derived.by(() => {
+    const fast = Math.hypot(speed.x, speed.y)
+    if (!loose || fast < 40) return ''
+    const by = Math.min(0.45, fast / 4200)
+    return `rotate(${Math.atan2(speed.y, speed.x)}rad) scale(${1 + by}, ${1 - by * 0.62})`
+  })
+
+  /** From here on, a side reaches out for the drop. */
+  const PULL = 110
+  const near = $derived.by(() => {
+    if (!loose || !full || doomed) return null
+    const [side, far] = sides(drop.x, drop.y, area)[0]!
+    const gap = far - DROP / 2
+    return gap < PULL ? { side, gap: Math.max(0, gap), swell: 1 - Math.max(0, gap) / PULL } : null
+  })
+
+  const still = () => document.documentElement.classList.contains('still')
+  /** The cross at the bottom that removes it. */
+  const cross = $derived({ x: area.width / 2, y: area.height - 130 })
+  let splash = $state(0)
+  /** Droplets: how far along the side, how far off it, how big. */
+  const DROPLETS = [[-172, 30, 6], [-122, 62, 9], [-70, 96, 7], [-24, 64, 6], [32, 84, 6], [80, 108, 8], [128, 54, 9], [178, 28, 6]]
+
+  // Anywhere on it, buttons too: only once the pointer moves is it no click.
+  function press(down: PointerEvent) {
+    if (down.button !== 0 || phase !== 'stuck' || (down.target as Element).closest('input')) return
+    const from = down.currentTarget as HTMLElement
+    const on = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY })
+    let pointer = on(down)
+    let frame = 0
+    let last = 0
+
+    let asked = 0
+    /** Let go while it was between two screens. */
+    let letGo: PointerEvent | null = null
+    const frames = async (count: number) => {
+      while (count--) await new Promise((done) => requestAnimationFrame(done))
+    }
+    /** The pointer has left the area: for the taskbar, or for another screen? */
+    const follow = async () => {
+      const found = await readArea(null).catch(() => null)
+      if (!found || found.screen === area.screen || phase !== 'held' || crossing) return
+      // The window takes its last picture along, so there must be nothing on it when it goes.
+      crossing = true
+      await frames(3)
+      await makeRoom(found.screen, { x: 0, y: 0, width: found.width, height: found.height }).catch(() => {})
+      area = found
+      for (let tries = 0; tries < 30 && !full; tries++) await frames(1)
+      await frames(2)
+      // Here it comes out, under the pointer, as fast as it went in.
+      const [x, y] = (await readArea(found.screen).catch(() => null))?.pointer ?? found.pointer
+      pointer = { x, y }
+      drop = { x, y }
+      crossing = false
+      if (letGo) release(letGo)
+    }
+
+    const land = (at: Spot) => {
+      spot = { ...at, screen: area.screen }
+      localStorage.setItem('isle-spot', JSON.stringify(spot))
+      speed = { x: 0, y: 0 }
+      phase = 'splashing'
+      splash++
+      setTimeout(() => (phase = 'stuck'), still() ? 0 : 900)
+    }
+    const vanish = () => {
+      phase = 'gone'
+      splash++
+      setTimeout(() => turnIsle(false), still() ? 0 : 420)
+    }
+
+    let goal: Spot | null = null
+    const look = (now: number) => {
+      const passed = Math.min(0.032, (now - last) / 1000)
+      last = now
+      frame = requestAnimationFrame(look)
+      if (!full || !passed || crossing) return
+      const outside = pointer.x < 0 || pointer.y < 0 || pointer.x >= area.width - 1 || pointer.y >= area.height - 1
+      if (outside && phase === 'held' && now - asked > 60) {
+        asked = now
+        follow()
+      }
+      doomed = phase === 'held' && Math.hypot(pointer.x - cross.x, pointer.y - cross.y) < 78
+      const to = goal ? touching(goal, area) : doomed ? cross : pointer
+      if (still()) drop = { ...to }
+      else {
+        // A spring: stiff in the hand, softer and swinging a little on its way to a side.
+        const [pull, drag] = goal ? [260, 22] : [620, 38]
+        speed = {
+          x: speed.x + ((to.x - drop.x) * pull - speed.x * drag) * passed,
+          y: speed.y + ((to.y - drop.y) * pull - speed.y * drag) * passed,
+        }
+        drop = { x: drop.x + speed.x * passed, y: drop.y + speed.y * passed }
+      }
+      if (!goal) return
+      const [away, reached] = lies(goal.side) ? [Math.abs(drop.y - to.y), Math.abs(drop.x - to.x)] : [Math.abs(drop.x - to.x), Math.abs(drop.y - to.y)]
+      if (away < 3 && reached < 24) {
+        cancelAnimationFrame(frame)
+        land(goal)
+      }
+    }
+
+    const move = (e: PointerEvent) => {
+      if (!crossing) pointer = on(e)
+      if (phase !== 'stuck' || Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return
+      from.setPointerCapture(down.pointerId)
+      clearTimeout(leaving)
+      open = choosing = peeking = false
+      drop = touching(spot, area)
+      speed = { x: 0, y: 0 }
+      phase = 'held'
+      last = performance.now()
+      frame = requestAnimationFrame(look)
+    }
+    const release = (e: PointerEvent) => {
+      if (doomed && e.type === 'pointerup') {
+        cancelAnimationFrame(frame)
+        return vanish()
+      }
+      doomed = false
+      // Thrown, it goes on a little.
+      goal = spotAt(drop.x + speed.x * 0.12, drop.y + speed.y * 0.12, area)
+      phase = 'flying'
+    }
+    const up = (e: PointerEvent) => {
+      for (const [event, listener] of listeners) removeEventListener(event, listener as EventListener)
+      if (phase !== 'held') return
+      if (crossing) letGo = e
+      else release(e)
+      // Letting go is no click.
+      const swallow = (click: Event) => click.stopPropagation()
+      addEventListener('click', swallow, true)
+      setTimeout(() => removeEventListener('click', swallow, true))
+    }
+    const listeners: [string, (e: never) => void][] = [['pointermove', move], ['pointerup', up], ['pointercancel', up]]
+    for (const [event, listener] of listeners) addEventListener(event, listener as EventListener)
+  }
 
   let track = ''
   let peek = 0
@@ -68,6 +244,10 @@
 
   async function update() {
     now = new Date()
+    // The screen may have been turned, changed or scaled.
+    const free = phase === 'stuck' ? await readArea(spot.screen).catch(() => null) : null
+    const changed = free && (free.screen !== area.screen || free.width !== area.width || free.height !== area.height)
+    if (changed && phase === 'stuck') area = free
     const found = await look().catch(() => null)
     const next = found?.title ? found : null
     const id = next ? `${next.title}\n${next.artist}` : ''
@@ -98,13 +278,13 @@
     again()
     shortcuts().then((found) => (known = found), () => {})
     // Animations are turned off in Reckoner's own window.
-    const still = () => document.documentElement.classList.toggle('still', JSON.parse(localStorage.getItem('settings') ?? '{}').animations === false)
-    still()
-    addEventListener('storage', still)
+    const motion = () => document.documentElement.classList.toggle('still', JSON.parse(localStorage.getItem('settings') ?? '{}').animations === false)
+    motion()
+    addEventListener('storage', motion)
     return () => {
       gone = true
       clearTimeout(timer)
-      removeEventListener('storage', still)
+      removeEventListener('storage', motion)
     }
   })
 
@@ -137,30 +317,62 @@
   }
 </script>
 
+{#snippet collapse()}
+  <button class="pill fold" title="Collapse" aria-label="Collapse" onclick={shut}><Icon name={FOLD[spot.side]} size={14} /></button>
+{/snippet}
+
 {#snippet bars()}
   <span class={['bars', { playing: music?.playing }]}><i></i><i></i><i></i><i></i></span>
 {/snippet}
 
+<svelte:window bind:innerWidth bind:innerHeight />
+
+<!-- What makes it water: everything black is blurred and then cut off sharply, so that what comes close runs together. -->
+<svg class="filters" aria-hidden="true">
+  <filter id="water" color-interpolation-filters="sRGB">
+    <feGaussianBlur stdDeviation="6" />
+    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 24 -11" />
+  </filter>
+</svg>
+
+{#if phase === 'held' && full && !crossing}
+  <div class={['cross', { doomed }]} style:left="{cross.x}px" style:top="{cross.y}px"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></div>
+{/if}
+
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (the window never has the keyboard) -->
 <div
-  class={['isle', { open, peeking }]}
-  style:width="{shape.width}px"
-  style:height="{shape.height}px"
+  class={['isle', spot.side, phase, { open, peeking, loose, doomed, crossing: crossing || !full, tall: !lies(spot.side) && !open && !peeking }]}
+  style="{place}; width: {shape.width}px; height: {shape.height}px"
+  onpointerdown={press}
   onpointerenter={stay}
   onpointerleave={leave}
-  onclick={() => open || (open = true)}
+  onclick={(e) => (e.target as Element).closest('button') || (open = true) /* a button may just have closed it */}
   oncontextmenu={(e) => e.preventDefault()}
+  ondragstart={(e) => e.preventDefault() /* the browser would drag a picture out of it */}
 >
+  <div class="water">
+    {#key splash}
+      <i class={['body', { splat: phase === 'splashing' }]} style:transform={stretch}></i>
+      {#if phase === 'splashing' || phase === 'gone'}
+        {#each DROPLETS as [run, rise, big], i (i)}<i class="droplet" style="--run: {run}px; --rise: {rise}px; --big: {big}px"></i>{/each}
+      {/if}
+    {/key}
+    {#if !loose}<i class={['edge', spot.side]}></i><i class={['foot', spot.side]}></i>{/if}
+    {#if near}<i class={['edge', near.side]} style:--gap="{near.gap}px"></i><i class={['swell', near.side]} style:--gap="{near.gap}px" style:--swell={near.swell}></i>{/if}
+  </div>
+  <div class={['inside', { splat: phase === 'splashing' }]}>
   {#if cover}<img class="glow" src={cover} alt="" />{/if}
 
   <div class="closed" aria-hidden={open}>
-    {#if music}
+    {#if loose}
+      {#if cover}<img class="cover" src={cover} alt="" />{:else}<span class="logo"><Logo /></span>{/if}
+    {:else if music}
       {#if cover}<img class="cover" src={cover} alt="" />{:else}<span class="logo"><Logo /></span>{/if}
       <span class="title"><b>{music.title}</b>{#if peeking}<small>{music.artist}</small>{/if}</span>
       {@render bars()}
     {:else}
       <span class="logo"><Logo /></span>
-      <span class="clock">{time}</span>
+      <span class="clock">{#if spot.side === 'left' || spot.side === 'right'}{hours}<br />{minutes}{:else}{time}{/if}</span>
     {/if}
   </div>
 
@@ -170,6 +382,7 @@
         <strong>Apps on the island</strong>
         <span>{apps.length} of {MOST}</span>
         <button class="pill" onclick={() => (choosing = false)}>Done</button>
+        {@render collapse()}
       </header>
       <div class="choices">
         {#each choices as app (app.path)}
@@ -183,7 +396,7 @@
       </div>
     {:else}
       {#if music}
-        <Player {music} {cover} onchange={() => setTimeout(update, 250)} />
+        <Player {music} {cover} onchange={(now) => (music &&= { ...music, ...now })} onasked={() => setTimeout(update, 250)} />
       {:else}
         <div class="day"><strong>{time}</strong><span>{day}</span></div>
       {/if}
@@ -196,9 +409,11 @@
       </div>
       <footer>
         <span role="status">{failed || (music ? `${time} · ${day}` : '')}</span>
-        <button class="pill" title="The icon in the tray brings it back" onclick={() => turnOff()}>Hide</button>
+        <button class="pill" title="The button beside Reckoner's name brings it back" onclick={() => turnIsle(false)}>Remove</button>
+        {@render collapse()}
       </footer>
     {/if}
+  </div>
   </div>
 </div>
 
@@ -207,27 +422,319 @@
   :global(body) {
     background: transparent !important;
   }
-  .isle {
-    position: relative;
-    flex: none;
-    margin: 6px auto 0;
-    overflow: hidden;
-    border-radius: 17px;
-    background: #000;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09);
-    color: #fff;
-    /* Past its size and back, like something on a spring. */
-    transition: width 460ms cubic-bezier(0.3, 1.32, 0.45, 1), height 460ms cubic-bezier(0.3, 1.32, 0.45, 1), border-radius 460ms ease, box-shadow 300ms ease, scale 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  .filters {
+    position: absolute;
+    width: 0;
+    height: 0;
   }
-  .isle:not(.open):hover {
-    scale: 1.03;
+  .isle {
+    --spring: cubic-bezier(0.3, 1.32, 0.45, 1);
+    --round: 17px;
+    position: fixed;
+    color: #fff;
+    touch-action: none;
+    /* Past its size and back, like something on a spring. */
+    transition: width 460ms var(--spring), height 460ms var(--spring), scale 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
   }
   .isle.peeking {
-    border-radius: 26px;
+    --round: 24px;
   }
   .isle.open {
-    border-radius: 36px;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 10px 22px rgb(0 0 0 / 0.4);
+    --round: 36px;
+  }
+  .isle.loose {
+    --round: 50%;
+  }
+  .isle:not(.open, .loose):hover {
+    scale: 1.03;
+  }
+  /* What is against the side is flat; the water does the rest. */
+  .isle.top {
+    --corners: 0 0 var(--round) var(--round);
+    transform-origin: 50% 0;
+  }
+  .isle.bottom {
+    --corners: var(--round) var(--round) 0 0;
+    transform-origin: 50% 100%;
+  }
+  .isle.left {
+    --corners: 0 var(--round) var(--round) 0;
+    transform-origin: 0 50%;
+  }
+  .isle.right {
+    --corners: var(--round) 0 0 var(--round);
+    transform-origin: 100% 50%;
+  }
+  .isle.loose {
+    --corners: 50%;
+    transform-origin: 50% 50%;
+  }
+  .isle.crossing {
+    opacity: 0;
+  }
+  .isle.gone {
+    pointer-events: none;
+    scale: 0;
+    transition: scale 380ms cubic-bezier(0.5, -0.4, 0.8, 0.5);
+  }
+  .body,
+  .inside {
+    transition: border-radius 460ms ease, scale 260ms cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 300ms ease;
+  }
+  .doomed .body,
+  .doomed .inside {
+    scale: 0.8;
+  }
+  .water {
+    --around: 110px;
+    position: absolute;
+    inset: calc(-1 * var(--around));
+    filter: url(#water) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.45));
+    pointer-events: none;
+  }
+  /* Not a shadow of the water, as the side's own would show too. */
+  .open .inside,
+  .loose .inside {
+    box-shadow: 0 8px 22px rgb(0 0 0 / 0.38);
+  }
+  .water i {
+    position: absolute;
+    background: #000;
+  }
+  .body {
+    inset: var(--around);
+    border-radius: var(--corners);
+  }
+  .top,
+  .bottom {
+    --flat: 1.42 0.55;
+    --high: 0.86 1.24;
+  }
+  .left,
+  .right {
+    --flat: 0.55 1.42;
+    --high: 1.24 0.86;
+  }
+  .top :is(.body, .inside) {
+    transform-origin: 50% 0;
+  }
+  .bottom :is(.body, .inside) {
+    transform-origin: 50% 100%;
+  }
+  .left :is(.body, .inside) {
+    transform-origin: 0 50%;
+  }
+  .right :is(.body, .inside) {
+    transform-origin: 100% 50%;
+  }
+  .loose :is(.body, .inside) {
+    transform-origin: 50% 50%;
+  }
+  .splat {
+    animation: splat 720ms ease-out;
+  }
+  @keyframes splat {
+    18% {
+      scale: var(--flat);
+    }
+    42% {
+      scale: var(--high);
+    }
+    64% {
+      scale: 1.05 0.95;
+    }
+    82% {
+      scale: 0.99 1.02;
+    }
+  }
+  /* The side itself, just out of sight, for the water to run along. */
+  .edge {
+    --gap: 0px;
+    --out: calc(var(--around) - var(--gap) - 43px);
+  }
+  .edge.top,
+  .edge.bottom {
+    right: 0;
+    left: 0;
+    height: 40px;
+  }
+  .edge.left,
+  .edge.right {
+    top: 0;
+    bottom: 0;
+    width: 40px;
+  }
+  .edge.top {
+    top: var(--out);
+  }
+  .edge.bottom {
+    bottom: var(--out);
+  }
+  .edge.left {
+    left: var(--out);
+  }
+  .edge.right {
+    right: var(--out);
+  }
+  /* It spreads out where it touches the side, as water does. */
+  .foot {
+    inset: calc(var(--around) - 13px);
+    border-radius: 6px;
+  }
+  .foot.top {
+    top: calc(var(--around) - 6px);
+    bottom: auto;
+    height: 11px;
+  }
+  .foot.bottom {
+    top: auto;
+    bottom: calc(var(--around) - 6px);
+    height: 11px;
+  }
+  .foot.left {
+    right: auto;
+    left: calc(var(--around) - 6px);
+    width: 11px;
+  }
+  .foot.right {
+    right: calc(var(--around) - 6px);
+    left: auto;
+    width: 11px;
+  }
+  /* It reaches out for a drop that comes near. */
+  .swell {
+    --high: calc(8px + 74px * var(--swell));
+    --out: calc(var(--around) - var(--gap) - 6px - var(--high) / 2);
+    width: calc(70px + 30px * var(--swell));
+    height: var(--high);
+    border-radius: 50%;
+  }
+  .swell.left,
+  .swell.right {
+    width: var(--high);
+    height: calc(70px + 30px * var(--swell));
+  }
+  .swell.top,
+  .swell.bottom {
+    left: 50%;
+    translate: -50% 0;
+  }
+  .swell.left,
+  .swell.right {
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .swell.top {
+    top: var(--out);
+  }
+  .swell.bottom {
+    bottom: var(--out);
+  }
+  .swell.left {
+    left: var(--out);
+  }
+  .swell.right {
+    right: var(--out);
+  }
+  .droplet {
+    top: 50%;
+    left: 50%;
+    width: calc(var(--big) * 3.3);
+    height: calc(var(--big) * 3.3);
+    margin: calc(var(--big) * -1.65);
+    border-radius: 50%;
+    animation: fall-top 760ms cubic-bezier(0.2, 0.7, 0.5, 1) both;
+  }
+  .bottom .droplet {
+    animation-name: fall-bottom;
+  }
+  .left .droplet {
+    animation-name: fall-left;
+  }
+  .right .droplet {
+    animation-name: fall-right;
+  }
+  .gone .droplet {
+    animation: burst 380ms ease-out both;
+  }
+  /* Out from where it hit, and back to the side a little further on. */
+  @keyframes fall-top {
+    45% {
+      translate: calc(var(--run) * 0.7) var(--rise);
+    }
+    to {
+      scale: 0.3;
+      translate: var(--run) -40px;
+    }
+  }
+  @keyframes fall-bottom {
+    45% {
+      translate: calc(var(--run) * 0.7) calc(-1 * var(--rise));
+    }
+    to {
+      scale: 0.3;
+      translate: var(--run) 40px;
+    }
+  }
+  @keyframes fall-left {
+    45% {
+      translate: var(--rise) calc(var(--run) * 0.7);
+    }
+    to {
+      scale: 0.3;
+      translate: -40px var(--run);
+    }
+  }
+  @keyframes fall-right {
+    45% {
+      translate: calc(-1 * var(--rise)) calc(var(--run) * 0.7);
+    }
+    to {
+      scale: 0.3;
+      translate: 40px var(--run);
+    }
+  }
+  @keyframes burst {
+    to {
+      scale: 0;
+      translate: calc(var(--run) * 0.8) calc(var(--rise) * 1.6 - 90px);
+    }
+  }
+  .cross {
+    position: fixed;
+    display: grid;
+    width: 62px;
+    height: 62px;
+    border: 1px solid rgb(255 255 255 / 0.25);
+    border-radius: 50%;
+    animation: rise 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+    background: rgb(20 20 22 / 0.78);
+    place-items: center;
+    transition: scale 260ms cubic-bezier(0.3, 1.7, 0.5, 1), background 160ms ease;
+    translate: -50% -50%;
+  }
+  .cross.doomed {
+    background: #c42b1c;
+    scale: 1.45;
+  }
+  .cross svg {
+    width: 26px;
+    fill: none;
+    stroke: #fff;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: -50% 40px;
+    }
+  }
+  .inside {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: var(--corners);
   }
   /* The colours of the cover, faintly, behind everything. */
   .glow {
@@ -254,6 +761,30 @@
     align-items: center;
     gap: 9px;
     padding: 0 12px 0 7px;
+  }
+  .tall .closed {
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 9px 0 10px;
+  }
+  .tall .title {
+    display: none;
+  }
+  .tall .clock {
+    flex: none;
+    line-height: 17px;
+  }
+  .loose .closed {
+    justify-content: center;
+    padding: 0;
+  }
+  .loose .cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+  }
+  .loose .logo {
+    width: 36px;
   }
   .open .closed {
     filter: blur(8px);
@@ -436,6 +967,15 @@
   }
   .pill:enabled:hover {
     background: rgb(255 255 255 / 0.2);
+  }
+  .fold {
+    display: grid;
+    width: 30px;
+    padding: 0;
+    place-items: center;
+  }
+  footer > span {
+    flex: 1;
   }
   .choices {
     display: grid;

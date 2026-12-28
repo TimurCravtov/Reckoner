@@ -1,30 +1,41 @@
-//! The island: a small window at the top of the screen, above all others, with the music that plays and some apps.
+//! The island: a small window at the edge of the screen, above all others, with the music that plays and some apps.
 
 use std::path::Path;
-use std::sync::Mutex;
 
-use serde::Serialize;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, ipc::Response};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, Monitor, WebviewUrl, WebviewWindowBuilder, ipc::Response};
 
 pub const LABEL: &str = "isle";
 
-/// How much room the page last asked for, in its own units.
-pub struct Room(Mutex<(f64, f64)>);
+/// The part of the window that is there, in the page's own units.
+#[derive(Deserialize, Clone, Copy)]
+pub struct Room {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
 
-impl Default for Room {
-    fn default() -> Self {
-        Self(Mutex::new((160.0, 44.0)))
-    }
+/// That part of a screen: the page works out the rest.
+#[derive(Serialize)]
+pub struct Area {
+    /// What Windows calls the screen.
+    screen: String,
+    width: f64,
+    height: f64,
+    /// Where the pointer is, from the corner of the area.
+    pointer: (f64, f64),
 }
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
     }
-    let (width, height) = *app.state::<Room>().0.lock().unwrap();
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
+    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
         .title("Reckoner island")
-        .inner_size(width, height)
+        // Next to nothing, until the page knows where it belongs.
+        .inner_size(1.0, 1.0)
+        .position(0.0, 0.0)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -37,7 +48,6 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .focusable(false)
         .focused(false)
         .build()?;
-    place(&window, (width, height));
     Ok(())
 }
 
@@ -47,34 +57,81 @@ pub fn close(app: &AppHandle) {
     }
 }
 
-/// Puts the window at the top, in the middle, of the main screen. Size and place change in one go, or it would jump.
-fn place(window: &WebviewWindow, (width, height): (f64, f64)) {
-    let Ok(Some(screen)) = window.primary_monitor() else { return };
-    let scale = screen.scale_factor();
-    let (width, height) = ((width * scale).round() as i32, (height * scale).round() as i32);
-    let x = screen.position().x + (screen.size().width as i32 - width) / 2;
-    let y = screen.position().y;
+/// The screen of that name, or the main one if it is not there any more.
+fn screen(app: &AppHandle, name: &str) -> Option<Monitor> {
+    let named = app.available_monitors().ok()?.into_iter().find(|m| m.name().is_some_and(|n| n == name));
+    named.or_else(|| app.primary_monitor().ok()?)
+}
+
+/// Of the screen of that name; without one, of the screen the pointer is on.
+#[tauri::command(async)]
+pub fn isle_area(app: AppHandle, name: Option<String>) -> Option<Area> {
+    let pointer = app.cursor_position().unwrap_or_default();
+    let screen = match name {
+        Some(name) => screen(&app, &name)?,
+        None => app.monitor_from_point(pointer.x, pointer.y).ok()??,
+    };
+    // Every screen can have a scale of its own.
+    let (area, scale) = (screen.work_area(), screen.scale_factor());
+    Some(Area {
+        screen: screen.name().cloned().unwrap_or_default(),
+        width: area.size.width as f64 / scale,
+        height: area.size.height as f64 / scale,
+        pointer: ((pointer.x - area.position.x as f64) / scale, (pointer.y - area.position.y as f64) / scale),
+    })
+}
+
+/// The window always has all of a screen but the taskbar, as one that grew would show its last picture in the wrong place
+/// for a moment. Only `room` of it is there, though: everywhere else clicks go to what is behind.
+#[tauri::command(async)]
+pub fn isle_room(app: AppHandle, name: String, room: Room) {
+    let (Some(window), Some(screen)) = (app.get_webview_window(LABEL), screen(&app, &name)) else { return };
+    let area = screen.work_area();
+    let (x, y, width, height) = (area.position.x, area.position.y, area.size.width as i32, area.size.height as i32);
     #[cfg(windows)]
     if let Ok(handle) = window.hwnd() {
         use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{HWND_TOPMOST, SWP_NOACTIVATE, SetWindowPos};
-        // SAFETY: a plain call. If the window has just gone, it fails.
-        let _ = unsafe { SetWindowPos(HWND(handle.0), Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE) };
+        use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GWL_STYLE, GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+            SetWindowLongPtrW, SetWindowPos, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
+        };
+        let handle = HWND(handle.0);
+        let px = |units: f64| (units * screen.scale_factor()).round() as i32;
+        let (left, top, right, bottom) = (px(room.x), px(room.y), px(room.x + room.width), px(room.y + room.height));
+        // SAFETY: plain calls. If the window has just gone, they fail. Windows takes the region over if it is used.
+        unsafe {
+            // The window has a title bar that is only hidden, and Windows draws it, in blue, on a window of an odd shape.
+            let style = GetWindowLongPtrW(handle, GWL_STYLE);
+            let bar = (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 as isize;
+            if style & bar != 0 {
+                SetWindowLongPtrW(handle, GWL_STYLE, style & !bar | WS_POPUP.0 as isize);
+                let _ = SetWindowPos(handle, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            }
+            let there = CreateRectRgn(left, top, right, bottom);
+            // Browsers stop drawing when a window covers them, and take this one for such a window unless it is of an odd
+            // shape. So one pixel in a corner is added, or left out if it would be in.
+            let odd = CreateRectRgn(width - 1, height - 1, width, height);
+            CombineRgn(Some(there), Some(there), Some(odd), if right >= width && bottom >= height { RGN_DIFF } else { RGN_OR });
+            let _ = DeleteObject(odd.into());
+            if SetWindowRgn(handle, Some(there), true) == 0 {
+                let _ = DeleteObject(there.into());
+            }
+            // A window that comes to a screen with another scale is given another size on the way, so then it is told again.
+            for _ in 0..3 {
+                let mut now = Default::default();
+                if GetWindowRect(handle, &mut now).is_err() || (now.left, now.top, now.right - now.left, now.bottom - now.top) == (x, y, width, height) {
+                    break;
+                }
+                let _ = SetWindowPos(handle, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE);
+            }
+        }
     }
     #[cfg(not(windows))]
     {
+        let _ = room;
         let _ = window.set_size(tauri::PhysicalSize::new(width, height));
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
-    }
-}
-
-/// The page is about to need this much room, or no longer needs more. What it does not draw on still takes clicks.
-#[tauri::command(async)]
-pub fn isle_room(app: AppHandle, room: tauri::State<'_, Room>, width: f64, height: f64) {
-    let size = (width.clamp(20.0, 800.0), height.clamp(20.0, 800.0));
-    *room.0.lock().unwrap() = size;
-    if let Some(window) = app.get_webview_window(LABEL) {
-        place(&window, size);
     }
 }
 
@@ -268,10 +325,15 @@ pub fn isle_reckoner(app: AppHandle) {
     crate::ready::show(&app);
 }
 
-/// Hides the island for good. The tray brings it back.
+/// Shows the island, or removes it until it is asked for again.
 #[tauri::command]
-pub fn isle_off(app: AppHandle) {
-    crate::ready::turn_isle(&app, false);
+pub fn isle_turn(app: AppHandle, on: bool) {
+    crate::ready::turn_isle(&app, on);
+}
+
+#[tauri::command]
+pub fn isle_is_on(app: AppHandle) -> bool {
+    crate::ready::isle_wanted(&app)
 }
 
 #[cfg(test)]

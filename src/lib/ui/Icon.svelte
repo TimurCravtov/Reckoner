@@ -6,6 +6,7 @@
     refresh: 'M19 12a7 7 0 1 1-2.5-5.4M17 3v4h-4',
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
     chevron: 'M9 6l6 6-6 6',
+    chevronLeft: 'M15 6l-6 6 6 6',
     chevronDown: 'M7 10l5 5 5-5',
     chevronUp: 'M7 14l5-5 5 5',
     check: 'M5 12.5l4.5 4.5L19 7.5',

@@ -16,7 +16,8 @@
 - Open ZIP files like folders, extract them, and compress files into new ones.
 - Search from Home finds files in all your folders, and from This PC on every drive.
 - A task manager: see what each program takes and end it.
-- An island at the top of the screen: control your music and start apps from anywhere. Its Hide button or the tray turns it off.
+- An island at the edge of the screen: control your music and start apps from anywhere. Drag it to any edge of any
+  screen, or onto the × to remove it.
 - Win + Alt + E opens Reckoner from anywhere. It now stays in the tray when its window is closed; right-click it there to quit.
 - Zoom in and out with Ctrl + mouse wheel, or Ctrl and +, - or 0.
 - This PC shows your drives and the free space on each.
