@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Reckoner", "width": 1000, "height": 700, "minWidth": 480, "minHeight": 400 }
+      { "title": "Reckoner", "width": 1000, "height": 700, "minWidth": 480, "minHeight": 400, "decorations": false, "shadow": true }
     ],
     "security": {
       "csp": "script-src 'self'; object-src 'none'"

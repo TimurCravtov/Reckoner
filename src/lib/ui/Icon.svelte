@@ -11,6 +11,10 @@
     theme: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
     rename: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
     delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+    minimize: 'M6 12h12',
+    maximize: 'M7 7h10v10H7z',
+    restore: 'M7 9h8v8H7zM9 9V7h8v8h-2',
+    close: 'M7 7l10 10M17 7L7 17',
   }
 
   let { name }: { name: keyof typeof PATHS } = $props()

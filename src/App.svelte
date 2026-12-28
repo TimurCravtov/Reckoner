@@ -4,6 +4,7 @@
   import { explorer } from './lib/explorer/explorer.svelte'
   import FileList from './lib/explorer/FileList.svelte'
   import Places from './lib/explorer/Places.svelte'
+  import TitleBar from './lib/explorer/TitleBar.svelte'
   import Toolbar from './lib/explorer/Toolbar.svelte'
   import { android } from './lib/platform/android'
   import { isAndroid } from './lib/platform/platform'
@@ -47,6 +48,8 @@
 </script>
 
 <svelte:document onvisibilitychange={returned} />
+
+{#if !isAndroid}<TitleBar />{/if}
 
 {#if !access}
   <main class="center">
