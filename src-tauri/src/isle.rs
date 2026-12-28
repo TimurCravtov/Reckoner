@@ -31,7 +31,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
+    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
         .title("Reckoner island")
         // Next to nothing, until the page knows where it belongs.
         .inner_size(1.0, 1.0)
@@ -48,6 +48,18 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .focusable(false)
         .focused(false)
         .build()?;
+    #[cfg(windows)]
+    {
+        // Only the thread a window belongs to can do this.
+        let same = window.clone();
+        window.run_on_main_thread(move || {
+            if let Ok(handle) = same.hwnd() {
+                bare::keep(windows::Win32::Foundation::HWND(handle.0));
+            }
+        })?;
+    }
+    #[cfg(not(windows))]
+    let _ = window;
     Ok(())
 }
 
@@ -92,22 +104,12 @@ pub fn isle_room(app: AppHandle, name: String, room: Room) {
     if let Ok(handle) = window.hwnd() {
         use windows::Win32::Foundation::HWND;
         use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
-        use windows::Win32::UI::WindowsAndMessaging::{
-            GWL_STYLE, GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-            SetWindowLongPtrW, SetWindowPos, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
-        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, HWND_TOPMOST, SWP_NOACTIVATE, SetWindowPos};
         let handle = HWND(handle.0);
         let px = |units: f64| (units * screen.scale_factor()).round() as i32;
         let (left, top, right, bottom) = (px(room.x), px(room.y), px(room.x + room.width), px(room.y + room.height));
         // SAFETY: plain calls. If the window has just gone, they fail. Windows takes the region over if it is used.
         unsafe {
-            // The window has a title bar that is only hidden, and Windows draws it, in blue, on a window of an odd shape.
-            let style = GetWindowLongPtrW(handle, GWL_STYLE);
-            let bar = (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 as isize;
-            if style & bar != 0 {
-                SetWindowLongPtrW(handle, GWL_STYLE, style & !bar | WS_POPUP.0 as isize);
-                let _ = SetWindowPos(handle, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-            }
             let there = CreateRectRgn(left, top, right, bottom);
             // Browsers stop drawing when a window covers them, and take this one for such a window unless it is of an odd
             // shape. So one pixel in a corner is added, or left out if it would be in.
@@ -132,6 +134,80 @@ pub fn isle_room(app: AppHandle, name: String, room: Room) {
         let _ = room;
         let _ = window.set_size(tauri::PhysicalSize::new(width, height));
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
+/// A window without a title bar still has one, only hidden, and Windows draws it, in blue, on a window of an odd shape.
+/// Taking it away once is not enough, as it is given back with every other change. So the window itself refuses it.
+#[cfg(windows)]
+mod bare {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, GetWindowLongPtrW, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
+        WM_NCACTIVATE, WM_NCDESTROY, WM_NCPAINT, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
+    };
+
+    const ID: usize = 1;
+
+    fn without_bar(style: u32) -> u32 {
+        style & !(WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 | WS_POPUP.0
+    }
+
+    unsafe extern "system" fn answer(window: HWND, message: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+        // SAFETY: Windows calls this with what belongs to each message.
+        unsafe {
+            match message {
+                WM_STYLECHANGING if w.0 as i32 == GWL_STYLE.0 => {
+                    let result = DefSubclassProc(window, message, w, l);
+                    let style = &mut *(l.0 as *mut STYLESTRUCT);
+                    style.styleNew = without_bar(style.styleNew);
+                    result
+                }
+                WM_NCPAINT => LRESULT(0),
+                // With -1 the bar is not drawn anew.
+                WM_NCACTIVATE => DefSubclassProc(window, message, w, LPARAM(-1)),
+                WM_NCDESTROY => {
+                    let _ = RemoveWindowSubclass(window, Some(answer), ID);
+                    DefSubclassProc(window, message, w, l)
+                }
+                _ => DefSubclassProc(window, message, w, l),
+            }
+        }
+    }
+
+    /// Has to be called on the window's own thread.
+    pub fn keep(window: HWND) {
+        // SAFETY: plain calls. If the window has just gone, they fail.
+        unsafe {
+            let _ = SetWindowSubclass(window, Some(answer), ID, 0);
+            // It goes through `answer`, which takes the bar away.
+            SetWindowLongPtrW(window, GWL_STYLE, GetWindowLongPtrW(window, GWL_STYLE));
+            let _ = SetWindowPos(window, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW};
+        use windows::core::w;
+
+        use super::*;
+
+        #[test]
+        fn a_title_bar_cannot_come_back() {
+            // SAFETY: a window of the test's own, which is never shown.
+            unsafe {
+                let window = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_OVERLAPPEDWINDOW, 0, 0, 50, 50, None, None, None, None).unwrap();
+                let has_bar = || GetWindowLongPtrW(window, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+                assert!(has_bar());
+                keep(window);
+                assert!(!has_bar());
+                SetWindowLongPtrW(window, GWL_STYLE, WS_OVERLAPPEDWINDOW.0 as isize);
+                assert!(!has_bar());
+                DestroyWindow(window).unwrap();
+            }
+        }
     }
 }
 
