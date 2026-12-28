@@ -1,3 +1,4 @@
+mod apps;
 mod files;
 mod places;
 mod sizes;
@@ -8,6 +9,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(sizes::Counts::default())
         .invoke_handler(tauri::generate_handler![
+            apps::default_app,
             files::list_dir,
             files::create_folder,
             files::rename_entry,

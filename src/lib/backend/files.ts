@@ -21,6 +21,8 @@ export interface Place {
 export const listDir = (path: string) => invoke<Entry[]>('list_dir', { path })
 export const createFolder = (dir: string, name: string) => invoke<void>('create_folder', { dir, name })
 export const renameEntry = (path: string, name: string) => invoke<void>('rename_entry', { path, name })
+/** The app that opens files with this ending, and its icon as a PNG. */
+export const defaultApp = (ending: string) => invoke<{ name: string; icon: number[] } | null>('default_app', { ending })
 /** Opens a web link in the browser. */
 export const openLink = (url: string) => invoke<void>('open_link', { url })
 export const deleteEntry = (path: string) => invoke<void>('delete_entry', { path })

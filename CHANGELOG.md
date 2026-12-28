@@ -12,6 +12,7 @@
 - A main page with your folders, free space on your drives and the folders you opened last.
 - Google Drive, OneDrive, Dropbox and iCloud Drive have their own place in the sidebar, if their app is installed.
 - Click a picture or a PDF to see it on the right. Pictures zoom with the mouse wheel; sections and links in a PDF can be clicked.
+- Each file shows the icon of the app that opens it.
 - Zoom in and out with Ctrl + mouse wheel, or Ctrl and +, - or 0.
 - This PC shows your drives and the free space on each.
 - Sort and search a folder, and switch to large icons.

@@ -6,16 +6,17 @@
   import { isAndroid } from '../platform/platform'
   import { preview } from '../preview/preview.svelte'
   import { settings, type Column } from '../settings/settings.svelte'
-  import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
   import { time } from '../ui/motion'
   import { moved, reorder } from '../ui/reorder'
   import { chosenMenu, entryMenu, folderMenu, showMenu, zoom } from './actions.svelte'
+  import { apps } from './apps.svelte'
   import { BoxSelect } from './boxSelect.svelte'
   import type { Box } from './picking'
   import { explorer } from './explorer.svelte'
   import { folderSizes } from './folderSizes.svelte'
-  import { category, date, size, typeName } from './format'
+  import { date, size, typeName } from './format'
+  import EntryIcon from './EntryIcon.svelte'
   import NameInput from './NameInput.svelte'
   import type { View } from './view.svelte'
   import { textSize } from './zoom'
@@ -52,7 +53,9 @@
     return () => stops.forEach((stop) => stop())
   })
 
-  const kind = (entry: Entry) => (entry.isDir ? 'folder' : category(entry.name))
+  $effect(() => {
+    for (const entry of view.shown) if (!entry.isDir) apps.want(entry.name)
+  })
 
   // A click selects and a double click opens. A tap on a phone opens.
   function click(entry: Entry, e: MouseEvent) {
@@ -160,14 +163,14 @@
           oncontextmenu={(e) => menu(e, entry)}
         >
           {#if view.layout === 'grid'}
-            <FileIcon kind={kind(entry)} size={52 * scale} />
+            <EntryIcon {entry} size={52 * scale} />
             {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span class="name">{entry.name}</span>{/if}
             {#if settings.folderSizes}<span class="note">{cell(entry, 'size')}</span>{/if}
           {:else}
             {#each columns as column (column)}
               {#if column === 'name'}
                 <div class="cell name" role="gridcell">
-                  <FileIcon kind={kind(entry)} size={18 * scale} />
+                  <EntryIcon {entry} size={18 * scale} />
                   {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
                 </div>
               {:else}
@@ -306,12 +309,9 @@
     gap: 8px;
     color: var(--text);
   }
-  .cell.name span {
+  .cell.name > span:not(:global(.icon)) {
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .cell :global(svg) {
-    flex: none;
   }
   .grid .rows {
     display: grid;
@@ -328,13 +328,13 @@
     padding: 10px 4px 6px;
     text-align: center;
   }
-  .grid .row > :global(svg) {
+  .grid .row > :global(.icon) {
     transition: scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .grid .row:hover > :global(svg) {
+  .grid .row:hover > :global(.icon) {
     scale: 1.07;
   }
-  .grid .row:active > :global(svg) {
+  .grid .row:active > :global(.icon) {
     scale: 0.97;
   }
   .note {

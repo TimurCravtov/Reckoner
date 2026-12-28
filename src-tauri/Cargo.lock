@@ -2522,11 +2522,13 @@ name = "reckoner"
 version = "0.1.0"
 dependencies = [
  "fs4",
+ "png",
  "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",
  "trash",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

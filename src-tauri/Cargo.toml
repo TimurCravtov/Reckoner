@@ -22,8 +22,10 @@ tauri-plugin-opener = "2"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 trash = "5"
 
-# The names of drives (places.rs).
+# The names of drives (places.rs), and the apps that open files, with their icons (apps.rs).
 [target.'cfg(windows)'.dependencies]
+png = "0.18"
+windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Shell"] }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 # Small, fast release binaries.
