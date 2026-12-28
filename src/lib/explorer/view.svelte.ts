@@ -13,6 +13,9 @@ export class View {
   query = $state('')
   error = $state('')
   loading = $state(false)
+  /** Counts the folders that have come up, and says from which side the last one did. */
+  arrivals = $state(0)
+  from = $state<'right' | 'left' | 'below'>('below')
   /** The address while it is being typed. */
   typed = $state<string | null>(null)
   layout = $state(settings.view)
@@ -57,18 +60,21 @@ export class View {
     if (path === this.path) return this.load()
     this.history = [...this.history.slice(0, this.at + 1), path]
     this.at++
+    this.from = 'right'
     return this.load()
   }
 
   back() {
     if (!this.at) return
     this.at--
+    this.from = 'left'
     return this.load()
   }
 
   forward() {
     if (this.at >= this.history.length - 1) return
     this.at++
+    this.from = 'right'
     return this.load()
   }
 
@@ -93,7 +99,8 @@ export class View {
   async load() {
     const path = this.path
     const request = ++this.#request
-    if (path !== this.#loaded) {
+    const another = path !== this.#loaded
+    if (another) {
       this.#loaded = path
       this.entries = []
       this.selected = this.renaming = null
@@ -104,7 +111,9 @@ export class View {
     try {
       const entries = await listDir(path)
       // A slow folder may answer after the next one was opened.
-      if (request === this.#request) this.entries = entries
+      if (request !== this.#request) return
+      this.entries = entries
+      if (another) this.arrivals++
     } catch (e) {
       if (request === this.#request) {
         this.entries = []

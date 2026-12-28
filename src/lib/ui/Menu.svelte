@@ -14,6 +14,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import { pop } from './motion'
 
   let { items, x, y, onclose }: { items: Items; x: number; y: number; onclose: () => void } = $props()
 
@@ -44,7 +45,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div class="away" onclick={onclose} oncontextmenu={(e) => (e.preventDefault(), onclose())}></div>
-<div class="menu" role="menu" tabindex="-1" bind:this={menu} onkeydown={key} style:left="{left}px" style:top="{top}px">
+<div class="menu" transition:pop|global={{ duration: 120 }} role="menu" tabindex="-1" bind:this={menu} onkeydown={key} style:left="{left}px" style:top="{top}px">
   {#each items as item}
     {#if item === 'line'}
       <hr />
@@ -75,6 +76,9 @@
     position: fixed;
     z-index: 11;
     min-width: 220px;
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
+    transform-origin: top left;
     padding: 4px;
     border: 1px solid var(--line);
     border-radius: 8px;

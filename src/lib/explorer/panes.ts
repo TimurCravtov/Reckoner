@@ -2,6 +2,8 @@
 // A tab is known by its id. Nothing here changes what it is given.
 
 export interface Pane {
+  /** Stays the same for as long as the pane is there. */
+  key: number
   open: number[]
   shown: number
 }
@@ -27,7 +29,7 @@ function without(panes: Pane[], id: number): Pane[] {
     if (!p.open.includes(id)) return [p]
     const open = p.open.filter((o) => o !== id)
     if (!open.length) return []
-    return [{ open, shown: p.shown === id ? open[Math.min(p.open.indexOf(id), open.length - 1)]! : p.shown }]
+    return [{ ...p, open, shown: p.shown === id ? open[Math.min(p.open.indexOf(id), open.length - 1)]! : p.shown }]
   })
 }
 
@@ -35,8 +37,8 @@ function without(panes: Pane[], id: number): Pane[] {
 export function add(s: Screen, id: number): Screen {
   const at = paneOf(s, s.active)
   const pane = s.panes[at]
-  if (!pane) return { panes: [{ open: [id], shown: id }], active: id }
-  return { panes: setPane(s, at, { open: put(pane.open, pane.open.indexOf(pane.shown) + 1, id), shown: id }), active: id }
+  if (!pane) return { panes: [{ key: 1, open: [id], shown: id }], active: id }
+  return { panes: setPane(s, at, { ...pane, open: put(pane.open, pane.open.indexOf(pane.shown) + 1, id), shown: id }), active: id }
 }
 
 /** Shows a tab in the pane it is in. */
@@ -45,14 +47,25 @@ export function pick(s: Screen, id: number): Screen {
   return at < 0 ? s : { panes: setPane(s, at, { ...s.panes[at]!, shown: id }), active: id }
 }
 
-/** Moves a tab to a pane of its own, right of the one it is in. As it was, if it has one or there is no room. */
-export function split(s: Screen, id: number): Screen {
-  const at = paneOf(s, id)
-  if (at < 0 || s.panes[at]!.open.length < 2 || s.panes.length >= MOST_PANES) return s
-  const panes = without(s.panes, id)
-  panes.splice(at + 1, 0, { open: [id], shown: id })
+/** Puts a tab in a pane of its own, left or right of pane `to`. As it was, if that changes nothing or there is no room. */
+export function beside(s: Screen, id: number, to: number, side: 'left' | 'right'): Screen {
+  const from = paneOf(s, id)
+  if (from < 0 || !s.panes[to]) return s
+  const alone = s.panes[from]!.open.length === 1
+  if (alone ? from === to : s.panes.length >= MOST_PANES) return s
+  // A tab that is alone brings its pane along.
+  const key = alone ? s.panes[from]!.key : Math.max(...s.panes.map((p) => p.key)) + 1
+  const own = { key, open: [id], shown: id }
+  const panes = s.panes.flatMap((p, i) => {
+    const rest = without([p], id)
+    if (i !== to) return rest
+    return side === 'left' ? [own, ...rest] : [...rest, own]
+  })
   return { panes, active: id }
 }
+
+/** Moves a tab to a pane of its own, right of the one it is in. */
+export const split = (s: Screen, id: number) => beside(s, id, paneOf(s, id), 'right')
 
 /** Takes a pane away. Its tabs go to the one before it (those of the first, to the next). */
 export function join(s: Screen, at: number): Screen {
@@ -61,7 +74,7 @@ export function join(s: Screen, at: number): Screen {
   const to = at ? at - 1 : 1
   const pane = s.panes[to]!
   const open = at ? [...pane.open, ...gone.open] : [...gone.open, ...pane.open]
-  return { panes: setPane(s, to, { open, shown: gone.shown }).filter((_, i) => i !== at), active: gone.shown }
+  return { panes: setPane(s, to, { ...pane, open, shown: gone.shown }).filter((_, i) => i !== at), active: gone.shown }
 }
 
 /** Alt + click: out to a pane of its own, or back in from one. */
@@ -70,16 +83,25 @@ export function toggleSplit(s: Screen, id: number): Screen {
   return s.panes[at]?.open.length === 1 ? join(s, at) : split(s, id)
 }
 
-/** Puts a tab where another one is, in the same pane or a different one. */
-export function move(s: Screen, id: number, target: number): Screen {
-  if (id === target || paneOf(s, id) < 0 || paneOf(s, target) < 0) return s
-  const from = s.panes[paneOf(s, id)]!.open
-  const past = from.includes(target) && from.indexOf(id) < from.indexOf(target)
-  const panes = without(s.panes, id).map((p) => {
-    if (!p.open.includes(target)) return p
-    return { open: put(p.open, p.open.indexOf(target) + (past ? 1 : 0), id), shown: id }
-  })
+/** Puts a tab at a place in a pane's line. Its own place is counted among those it moves past. */
+export function place(s: Screen, id: number, to: number, at: number): Screen {
+  const from = paneOf(s, id)
+  const pane = s.panes[to]
+  if (from < 0 || !pane) return s
+  const rest = pane.open.filter((o) => o !== id)
+  const own = pane.open.indexOf(id)
+  const open = put(rest, own >= 0 && at > own ? at - 1 : at, id)
+  const panes = s.panes.flatMap((p, i) => (i === to ? [{ ...p, open, shown: id }] : without([p], id)))
   return { panes, active: id }
+}
+
+/** Where a dragged tab is let go: at a place in a pane's line, or on the pane, to join it or to stand beside it. */
+export type Drop = { pane: number; at: number } | { pane: number; side: 'left' | 'right' | 'into' }
+
+export function drop(s: Screen, id: number, to: Drop): Screen {
+  if ('at' in to) return place(s, id, to.pane, to.at)
+  if (to.side !== 'into') return beside(s, id, to.pane, to.side)
+  return paneOf(s, id) === to.pane ? s : place(s, id, to.pane, Infinity)
 }
 
 /** Closes a tab. */

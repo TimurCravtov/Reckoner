@@ -6,6 +6,7 @@
   import { explorer } from './lib/explorer/explorer.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
   import Pane from './lib/explorer/Pane.svelte'
+  import TabGhost from './lib/explorer/TabGhost.svelte'
   import { parent } from './lib/explorer/paths'
   import { android } from './lib/platform/android'
   import { isAndroid } from './lib/platform/platform'
@@ -123,12 +124,14 @@
     <Splitter width={settings.navWidth} side="left" onresize={(width) => (settings.navWidth = width)} />
     <main>
       {#if failed}<p class="center" role="alert">{failed}</p>{/if}
-      {#each explorer.panes as pane, i}
-        <Pane {...pane} split={explorer.panes.length > 1} corner={i === explorer.panes.length - 1} />
+      {#each explorer.panes as { key, ...pane }, i (key)}
+        <Pane index={i} {...pane} split={explorer.panes.length > 1} corner={i === explorer.panes.length - 1} />
       {/each}
     </main>
   </div>
 {/if}
+
+<TabGhost />
 
 {#if actions.menu}
   <Menu {...actions.menu} onclose={() => (actions.menu = null)} />
@@ -145,6 +148,21 @@
 {/if}
 
 <style>
+  /* A narrow window keeps the sidebar as a line of icons. */
+  @media (max-width: 760px) {
+    aside {
+      width: 52px !important;
+    }
+    .brand {
+      font-size: 0;
+    }
+    .window > :global([role='separator']) {
+      display: none;
+    }
+    .window {
+      padding-left: 0;
+    }
+  }
   .window {
     display: flex;
     flex: 1;

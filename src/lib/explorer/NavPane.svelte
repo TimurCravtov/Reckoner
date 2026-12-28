@@ -18,6 +18,8 @@
   <button
     class={{ current: path === explorer.active?.path }}
     onclick={() => explorer.active?.go(path)}
+    title={label}
+    onmousedown={(e) => e.button === 1 && e.preventDefault()}
     onauxclick={(e) => e.button === 1 && explorer.openTab(path)}
     oncontextmenu={(e) => {
       e.preventDefault()
@@ -44,7 +46,7 @@
   {/each}
   {#if drives.length}
     <hr />
-    <h2><FileIcon kind="computer" /> This PC</h2>
+    <h2><FileIcon kind="computer" /> <span>This PC</span></h2>
     {#each drives as drive (drive.path)}
       <div class="inner">{@render row(drive.path, `Drive (${drive.name})`, 'drive')}</div>
     {/each}
@@ -79,6 +81,27 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  button :global(svg) {
+    flex: none;
+  }
+  button {
+    position: relative;
+  }
+  /* A bar grows beside the folder that is open. */
+  button::before {
+    position: absolute;
+    left: 0;
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--accent);
+    content: '';
+    scale: 1 0;
+    transition: scale 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  button.current::before {
+    scale: 1;
+  }
   button.current {
     background: var(--selected);
   }
@@ -91,5 +114,16 @@
     margin: 8px 6px;
     border: none;
     border-top: 1px solid var(--line);
+  }
+  @media (max-width: 760px) {
+    nav {
+      padding-right: 0;
+    }
+    span {
+      display: none;
+    }
+    .inner {
+      padding-left: 0;
+    }
   }
 </style>

@@ -1,15 +1,20 @@
 <script lang="ts">
   // One pane is complete: its tabs, its address, its buttons and its list. All of them are for the folder below them.
+  import { slide } from 'svelte/transition'
   import { isAndroid } from '../platform/platform'
+  import { grow, pop, time } from '../ui/motion'
   import CommandBar from './CommandBar.svelte'
   import { explorer } from './explorer.svelte'
   import FileList from './FileList.svelte'
   import NavRow from './NavRow.svelte'
   import StatusBar from './StatusBar.svelte'
   import TabStrip from './TabStrip.svelte'
+  import { tabDrag } from './tabDrag.svelte'
   import type { View } from './view.svelte'
 
   interface Props {
+    /** Its place among the panes. */
+    index: number
     tabs: View[]
     view: View
     active: boolean
@@ -17,22 +22,26 @@
     corner: boolean
   }
 
-  let { tabs, view, active, split, corner }: Props = $props()
+  let { index, tabs, view, active, split, corner }: Props = $props()
+
+  /** The part of the pane a dragged tab would take. */
+  const zone = $derived(tabDrag.drop && 'side' in tabDrag.drop && tabDrag.drop.pane === index ? tabDrag.drop.side : null)
 
   const use = () => active || explorer.pick(view.id)
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class={['pane', { active, split }]} onpointerdowncapture={use} onfocusin={use}>
-  <TabStrip {tabs} shown={view} {split} corner={corner && !isAndroid} />
+<section class={['pane', { active, split }]} data-pane={index} transition:grow|global onpointerdowncapture={use} onfocusin={use}>
+  <TabStrip pane={index} {tabs} shown={view} {split} corner={corner && !isAndroid} />
   <div class="body">
     {#key view.id}
       <NavRow {view} />
       <CommandBar {view} />
-      {#if view.error}<p role="alert">{view.error}</p>{/if}
+      {#if view.error}<p role="alert" transition:slide={{ duration: time(160) }}>{view.error}</p>{/if}
       <FileList {view} />
       <StatusBar {view} />
     {/key}
+    {#if zone}<div class={['zone', zone]} transition:pop></div>{/if}
   </div>
 </section>
 
@@ -45,6 +54,7 @@
     container: pane / inline-size;
   }
   .body {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -54,10 +64,27 @@
     border-radius: 8px;
     background: var(--bg);
     box-shadow: var(--shadow);
+    transition: border-color 160ms ease;
   }
   /* With more than one, the pane the sidebar and the keys go to stands out. */
   .split.active .body {
     border-color: var(--accent);
+  }
+  .zone {
+    position: absolute;
+    inset: 6px;
+    z-index: 3;
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    pointer-events: none;
+    transition: inset 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .zone.left {
+    right: calc(50% + 3px);
+  }
+  .zone.right {
+    left: calc(50% + 3px);
   }
   p {
     flex: none;

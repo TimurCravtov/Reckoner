@@ -13,6 +13,7 @@ class Explorer {
   /** What is on screen, left to right. */
   panes = $derived(
     this.#screen.panes.map((pane) => ({
+      key: pane.key,
       tabs: pane.open.map((id) => this.#view(id)),
       view: this.#view(pane.shown),
       active: pane.shown === this.#screen.active,
@@ -59,8 +60,13 @@ class Explorer {
     this.#views = this.#views.filter((v) => v.id !== id)
   }
 
-  moveTab(id: number, target: number) {
-    this.#show(screen.move(this.#screen, id, target))
+  drop(id: number, to: screen.Drop) {
+    this.#show(screen.drop(this.#screen, id, to))
+  }
+
+  /** Whether letting a tab go there does anything. A place in a line always takes it. */
+  canDrop(id: number, to: screen.Drop) {
+    return 'at' in to || screen.drop(this.#screen, id, to) !== this.#screen
   }
 
   /** Ctrl + Tab. */

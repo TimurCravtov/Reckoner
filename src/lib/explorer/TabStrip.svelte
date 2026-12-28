@@ -1,25 +1,34 @@
 <script lang="ts">
   // The tabs of one pane, right above it. What is left of the line drags the window.
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
+  import { fade } from 'svelte/transition'
   import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { reorder } from '../ui/reorder'
+  import { grow, time } from '../ui/motion'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
   import { crumbs } from './paths'
+  import { startTabDrag, tabDrag } from './tabDrag.svelte'
   import type { View } from './view.svelte'
 
   interface Props {
     tabs: View[]
     shown: View
+    /** The place of its pane. */
+    pane: number
     split: boolean
     /** Leaves room for the window's buttons. */
     corner: boolean
   }
 
-  let { tabs, shown, split, corner }: Props = $props()
+  let { tabs, shown, pane, split, corner }: Props = $props()
 
   const alone = $derived(split && tabs.length === 1)
   const name = (tab: View) => crumbs(tab.path).at(-1)!.name
+
+  /** Where a dragged tab would come in this line, if it is over it. */
+  const mark = $derived(tabDrag.drop && 'at' in tabDrag.drop && tabDrag.drop.pane === pane ? tabDrag.drop.at : -1)
 
   /** Narrower than this a tab's name cannot be read: the line scrolls instead, and a list of all of them comes up. */
   const NARROWEST = 120
@@ -44,8 +53,9 @@
 
   const inSight = (shows: boolean) => (node: HTMLElement) => {
     void width
-    if (shows) node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (shows) sight(node)
   }
+  const sight = (node: Element) => node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: time(1) ? 'smooth' : 'auto' })
 
   function list(e: MouseEvent) {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -66,13 +76,18 @@
 
 <div class={['strip', { corner }]} data-tauri-drag-region>
   <div class={['tabs', { left, right }]} role="tablist" bind:this={line} bind:clientWidth={width} onscroll={edges} onwheel={(e) => (e.currentTarget.scrollLeft += e.deltaY || e.deltaX)}>
-    {#each tabs as tab (tab.id)}
+    {#each tabs as tab, i (tab.id)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        class={['tab', { shown: tab === shown }]}
+        class={['tab', { shown: tab === shown, dragged: tab.id === tabDrag.id, before: mark === i, after: mark === tabs.length && i === tabs.length - 1 }]}
         style:min-width="{NARROWEST}px"
         {@attach inSight(tab === shown)}
-        {@attach reorder('tab', tab.id, (from, to) => explorer.moveTab(from, to))}
+        onpointerdown={(e) => (e.target as Element).closest('.shut') || startTabDrag(e, tab.id, name(tab))}
+        in:grow={{ basis: 210, least: NARROWEST }}
+        out:fade={{ duration: time(120) }}
+        animate:flip={{ duration: time(200), easing: cubicOut }}
+        onintroend={(e) => (sight(e.currentTarget), edges())}
+        onmousedown={(e) => e.button === 1 && e.preventDefault() /* the wheel would scroll the line instead of closing */}
         onauxclick={(e) => e.button === 1 && explorer.closeTab(tab.id)}
         oncontextmenu={(e) => menu(e, tab)}
       >
@@ -132,6 +147,7 @@
     padding-right: 5px;
     border-radius: 8px 8px 0 0;
     color: var(--muted);
+    transition: background 140ms ease, color 140ms ease, opacity 140ms ease;
   }
   .tab:hover {
     background: var(--hover);
@@ -140,8 +156,31 @@
     background: var(--panel);
     color: var(--text);
   }
-  .tab:global([data-over]) {
-    box-shadow: inset 2px 0 var(--accent);
+  .tab.dragged {
+    opacity: 0.4;
+  }
+  /* Where the tab in hand would come. */
+  .tab.before::before,
+  .tab.after::before {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: -1px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    content: '';
+    animation: mark 140ms ease-out;
+  }
+  .tab.after::before {
+    right: 0;
+    left: auto;
+  }
+  @keyframes mark {
+    from {
+      opacity: 0;
+      scale: 1 0.2;
+    }
   }
   .name {
     display: flex;

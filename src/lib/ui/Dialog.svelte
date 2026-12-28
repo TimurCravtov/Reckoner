@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { pop } from './motion'
 
   interface Props {
     title: string
@@ -21,7 +22,7 @@
   })
 </script>
 
-<dialog bind:this={dialog} onclose={oncancel}>
+<dialog transition:pop|global={{ duration: 160 }} bind:this={dialog} onclose={oncancel}>
   <h2>{title}</h2>
   <p>{text}</p>
   <div class="buttons">
@@ -40,7 +41,13 @@
     color: var(--text);
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.4);
   }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
   dialog::backdrop {
+    animation: fade 160ms ease-out;
     background: rgb(0 0 0 / 0.35);
   }
   h2 {

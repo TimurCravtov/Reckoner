@@ -1,6 +1,7 @@
 <script lang="ts">
   import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { time } from '../ui/motion'
   import { explorer } from './explorer.svelte'
   import { crumbs, parent } from './paths'
   import type { View } from './view.svelte'
@@ -21,6 +22,12 @@
     cut = way.scrollWidth > way.clientWidth
   })
 
+  function refresh(e: MouseEvent) {
+    const icon = (e.currentTarget as HTMLElement).firstElementChild
+    icon?.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: time(500), easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
+    explorer.refresh()
+  }
+
   function submit(e: KeyboardEvent) {
     if (e.key === 'Escape') view.typed = null
     if (e.key !== 'Enter' || view.typed === null) return
@@ -38,10 +45,10 @@
 </script>
 
 <div class="row">
-  <button title="Back (Alt+Left)" aria-label="Back" disabled={!view.at} onclick={() => view.back()}><Icon name="back" /></button>
-  <button title="Forward (Alt+Right)" aria-label="Forward" disabled={view.at >= view.history.length - 1} onclick={() => view.forward()}><Icon name="forward" /></button>
-  <button title="Up (Alt+Up)" aria-label="Up" disabled={!up} onclick={() => up && view.go(up)}><Icon name="up" /></button>
-  <button class="refresh" title="Refresh (F5)" aria-label="Refresh" onclick={() => explorer.refresh()}><Icon name="refresh" /></button>
+  <button class="back" title="Back (Alt+Left)" aria-label="Back" disabled={!view.at} onclick={() => view.back()}><Icon name="back" /></button>
+  <button class="forward" title="Forward (Alt+Right)" aria-label="Forward" disabled={view.at >= view.history.length - 1} onclick={() => view.forward()}><Icon name="forward" /></button>
+  <button class="up" title="Up (Alt+Up)" aria-label="Up" disabled={!up} onclick={() => up && view.go(up)}><Icon name="up" /></button>
+  <button class="refresh" title="Refresh (F5)" aria-label="Refresh" onclick={refresh}><Icon name="refresh" /></button>
 
   <div class="field address">
     {#if view.typed !== null}
@@ -86,7 +93,20 @@
     width: 34px;
     height: 32px;
   }
+  .row > button :global(svg) {
+    transition: translate 160ms ease;
+  }
+  .back:enabled:hover :global(svg) {
+    translate: -2px;
+  }
+  .forward:enabled:hover :global(svg) {
+    translate: 2px;
+  }
+  .up:enabled:hover :global(svg) {
+    translate: 0 -2px;
+  }
   .field {
+    transition: border-color 120ms ease;
     display: flex;
     align-items: center;
     height: 32px;
@@ -105,16 +125,9 @@
   }
   .search {
     width: 220px;
+    transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 120ms ease;
     padding-right: 10px;
     color: var(--muted);
-  }
-  @container pane (max-width: 620px) {
-    .search {
-      width: 130px;
-    }
-    .refresh {
-      display: none !important;
-    }
   }
   input {
     width: 100%;
@@ -158,5 +171,24 @@
     display: grid;
     flex: none;
     color: var(--muted);
+  }
+  @container pane (max-width: 620px) {
+    .search {
+      width: 130px;
+    }
+    .refresh {
+      display: none !important;
+    }
+  }
+  @container pane (max-width: 400px) {
+    .search {
+      width: 34px;
+    }
+    .search:focus-within {
+      width: 130px;
+    }
+    .row > .forward {
+      display: none;
+    }
   }
 </style>

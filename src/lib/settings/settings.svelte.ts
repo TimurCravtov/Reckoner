@@ -5,6 +5,7 @@ export type Column = SortKey
 
 const defaults = {
   theme: (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') as 'light' | 'dark',
+  animations: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   showHidden: false,
   view: 'details' as 'details' | 'grid',
   sortKey: 'name' as SortKey,
@@ -26,6 +27,7 @@ export const settings = $state({ ...defaults, ...load() })
 $effect.root(() => {
   $effect(() => {
     document.documentElement.dataset.theme = settings.theme
+    document.documentElement.classList.toggle('still', !settings.animations)
     localStorage.setItem('settings', JSON.stringify(settings))
   })
 })

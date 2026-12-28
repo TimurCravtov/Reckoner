@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
   import type { Entry } from '../backend/files'
   import { isAndroid } from '../platform/platform'
   import { settings, type Column } from '../settings/settings.svelte'
   import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { time } from '../ui/motion'
   import { moved, reorder } from '../ui/reorder'
   import { entryMenu, folderMenu, showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
@@ -16,7 +19,17 @@
   const LABELS: Record<Column, string> = { name: 'Name', modified: 'Date modified', type: 'Type', size: 'Size' }
   const WIDTHS: Record<Column, string> = { name: 'minmax(140px, 1fr)', modified: 'minmax(70px, 140px)', type: 'minmax(60px, 130px)', size: 'minmax(56px, 90px)' }
 
-  const template = $derived(settings.columns.map((c) => WIDTHS[c]).join(' '))
+  /** Below these widths of the list a column gives its room to the names. */
+  const NEEDS: Record<Column, number> = { name: 0, modified: 400, type: 540, size: 300 }
+  let width = $state(Infinity)
+  const columns = $derived(settings.columns.filter((c) => width >= NEEDS[c]))
+
+  /** Entries slide to their new places, unless there are so many that it would stutter. */
+  const slide = $derived({ duration: view.shown.length > 300 ? 0 : time(200), easing: cubicOut })
+
+  const swap = (from: number, to: number) => (settings.columns = moved(settings.columns, from, to))
+
+  const template = $derived(columns.map((c) => WIDTHS[c]).join(' '))
 
   function cell(entry: Entry, column: Column) {
     if (column === 'modified') return date(entry.modified)
@@ -49,55 +62,60 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events (the keys are handled for the whole window, in App.svelte) -->
-<div class={['list', view.layout]} role="grid" tabindex="-1" style:--columns={template} onclick={() => (view.selected = null)} oncontextmenu={(e) => menu(e)}>
+<div class={['list', view.layout]} role="grid" tabindex="-1" bind:clientWidth={width} style:--columns={template} onclick={() => (view.selected = null)} oncontextmenu={(e) => menu(e)}>
   {#if view.layout === 'details'}
     <div class="head" role="row">
-      {#each settings.columns as column, i (column)}
+      {#each columns as column (column)}
         <button
           role="columnheader"
           class={column}
-          {@attach reorder('column', i, (from, to) => (settings.columns = moved(settings.columns, from, to)))}
+          animate:flip={{ duration: time(200), easing: cubicOut }}
+          {@attach reorder('column', settings.columns.indexOf(column), swap)}
           onclick={(e) => (e.stopPropagation(), view.sortBy(column))}
         >
           {LABELS[column]}
-          {#if view.sortKey === column}<span class="way"><Icon name={view.ascending ? 'chevronUp' : 'chevronDown'} size={12} /></span>{/if}
+          {#if view.sortKey === column}<span class={['way', { down: !view.ascending }]}><Icon name="chevronUp" size={12} /></span>{/if}
         </button>
       {/each}
     </div>
   {/if}
 
-  <div class="rows">
-    {#each view.shown as entry (entry.path)}
-      <div
-        class={['row', { selected: view.selected === entry.path, hidden: entry.hidden }]}
-        role="row"
-        tabindex="-1"
-        aria-selected={view.selected === entry.path}
-        title={view.layout === 'grid' ? entry.name : undefined}
-        {@attach follow(view.selected === entry.path)}
-        onclick={(e) => click(entry, e)}
-        ondblclick={() => view.open(entry)}
-        onauxclick={(e) => e.button === 1 && entry.isDir && explorer.openTab(entry.path)}
-        oncontextmenu={(e) => menu(e, entry)}
-      >
-        {#if view.layout === 'grid'}
-          <FileIcon kind={kind(entry)} size={52} />
-          {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span class="name">{entry.name}</span>{/if}
-        {:else}
-          {#each settings.columns as column (column)}
-            {#if column === 'name'}
-              <div class="cell name" role="gridcell">
-                <FileIcon kind={kind(entry)} size={18} />
-                {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
-              </div>
-            {:else}
-              <div class={['cell', column]} role="gridcell">{cell(entry, column)}</div>
-            {/if}
-          {/each}
-        {/if}
-      </div>
-    {/each}
-  </div>
+  {#key `${view.arrivals} ${view.layout}`}
+    <div class={['rows', view.from]}>
+      {#each view.shown as entry (entry.path)}
+        <div
+          class={['row', { selected: view.selected === entry.path, hidden: entry.hidden }]}
+          role="row"
+          tabindex="-1"
+          aria-selected={view.selected === entry.path}
+          title={view.layout === 'grid' ? entry.name : undefined}
+          {@attach follow(view.selected === entry.path)}
+          onclick={(e) => click(entry, e)}
+          ondblclick={() => view.open(entry)}
+          animate:flip={slide}
+          onmousedown={(e) => e.button === 1 && e.preventDefault()}
+          onauxclick={(e) => e.button === 1 && entry.isDir && explorer.openTab(entry.path)}
+          oncontextmenu={(e) => menu(e, entry)}
+        >
+          {#if view.layout === 'grid'}
+            <FileIcon kind={kind(entry)} size={52} />
+            {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span class="name">{entry.name}</span>{/if}
+          {:else}
+            {#each columns as column (column)}
+              {#if column === 'name'}
+                <div class="cell name" role="gridcell">
+                  <FileIcon kind={kind(entry)} size={18} />
+                  {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
+                </div>
+              {:else}
+                <div class={['cell', column]} role="gridcell">{cell(entry, column)}</div>
+              {/if}
+            {/each}
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/key}
 
   {#if !view.loading && !view.error && !view.shown.length}
     <p>{view.query ? 'No items match your search.' : 'This folder is empty.'}</p>
@@ -146,14 +164,39 @@
   }
   .way {
     display: grid;
+    transition: rotate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .way.down {
+    rotate: 180deg;
+  }
+  /* A folder comes from the side it was gone to: the right going in, the left going back. */
+  .rows {
+    --x: 0;
+    --y: 8px;
+    animation: come 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .rows.right {
+    --x: 24px;
+    --y: 0;
+  }
+  .rows.left {
+    --x: -24px;
+    --y: 0;
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+      translate: var(--x) var(--y);
+    }
   }
   .details .rows {
     padding: 4px 0;
   }
   .row {
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 6px;
     outline: none;
+    transition: background 120ms ease, border-color 120ms ease;
   }
   .details .row {
     height: 30px;
@@ -208,6 +251,15 @@
     padding: 10px 4px 6px;
     text-align: center;
   }
+  .grid .row > :global(svg) {
+    transition: scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .grid .row:hover > :global(svg) {
+    scale: 1.07;
+  }
+  .grid .row:active > :global(svg) {
+    scale: 0.97;
+  }
   .grid .name {
     display: -webkit-box;
     overflow: hidden;
@@ -218,6 +270,7 @@
   }
   p {
     margin: 24px;
+    animation: come 200ms ease-out;
     color: var(--muted);
     text-align: center;
   }

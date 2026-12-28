@@ -73,8 +73,13 @@ input {
 button {
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 6px;
   background: none;
+  transition: background 120ms ease, color 120ms ease, opacity 120ms ease, scale 120ms ease;
+}
+
+button:enabled:active {
+  scale: 0.97;
 }
 
 button:enabled:hover {
@@ -92,4 +97,18 @@ button:focus-visible {
 
 input {
   user-select: text;
+}
+
+/* View > Animations is off, or the system asks for less motion. */
+.still *,
+.still *::before,
+.still *::after,
+.still *::backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
 }

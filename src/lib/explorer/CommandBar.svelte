@@ -41,11 +41,6 @@
     height: 34px;
     padding: 0 10px;
   }
-  @container pane (max-width: 480px) {
-    .word {
-      display: none;
-    }
-  }
   .accent {
     display: grid;
     color: var(--accent);
@@ -55,5 +50,10 @@
     height: 22px;
     margin: 0 4px;
     background: var(--line);
+  }
+  @container pane (max-width: 480px) {
+    .word {
+      display: none;
+    }
   }
 </style>

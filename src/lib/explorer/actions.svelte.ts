@@ -2,6 +2,7 @@
 import { createFolder, deleteEntry, renameEntry, type Entry } from '../backend/files'
 import { settings } from '../settings/settings.svelte'
 import type { Items } from '../ui/Menu.svelte'
+import { crossfade } from '../ui/motion'
 import { explorer } from './explorer.svelte'
 import { freeName, type SortKey } from './sort'
 import type { View } from './view.svelte'
@@ -70,7 +71,8 @@ export const viewMenu = (view: View): Items => [
   { label: 'Large icons', checked: view.layout === 'grid', action: () => view.show('grid') },
   'line',
   { label: 'Hidden items', checked: settings.showHidden, action: () => (settings.showHidden = !settings.showHidden) },
-  { label: 'Dark mode', checked: settings.theme === 'dark', action: () => (settings.theme = settings.theme === 'dark' ? 'light' : 'dark') },
+  { label: 'Dark mode', checked: settings.theme === 'dark', action: () => crossfade(() => (settings.theme = settings.theme === 'dark' ? 'light' : 'dark')) },
+  { label: 'Animations', checked: settings.animations, action: () => (settings.animations = !settings.animations) },
 ]
 
 export const entryMenu = (entry: Entry): Items => [
