@@ -3,87 +3,74 @@
 
   interface Props {
     title: string
-    text?: string
-    /** When given, the dialog asks for a name and starts with this one. */
-    value?: string
+    text: string
     confirm: string
-    danger?: boolean
-    onconfirm: (value: string) => void
+    onconfirm: () => void
     oncancel: () => void
   }
 
-  let { title, text, value, confirm, danger, onconfirm, oncancel }: Props = $props()
+  let { title, text, confirm, onconfirm, oncancel }: Props = $props()
 
-  // svelte-ignore state_referenced_locally
-  let typed = $state(value ?? '')
   let dialog: HTMLDialogElement
-  let input = $state<HTMLInputElement>()
+  let button: HTMLButtonElement
 
   onMount(() => {
     dialog.showModal()
-    if (!input) return
-    input.focus()
-    // The name without its ending, as that is what gets changed.
-    const dot = typed.lastIndexOf('.')
-    input.setSelectionRange(0, dot > 0 ? dot : typed.length)
+    // Enter confirms, as in Explorer.
+    button.focus()
   })
 </script>
 
 <dialog bind:this={dialog} onclose={oncancel}>
-  <form
-    onsubmit={(e) => {
-      e.preventDefault()
-      onconfirm(typed)
-    }}
-  >
-    <h2>{title}</h2>
-    {#if text}<p>{text}</p>{/if}
-    {#if value !== undefined}
-      <input bind:this={input} bind:value={typed} aria-label={title} spellcheck="false" />
-    {/if}
-    <div class="buttons">
-      <button type="button" onclick={oncancel}>Cancel</button>
-      <button type="submit" class={['primary', { danger }]}>{confirm}</button>
-    </div>
-  </form>
+  <h2>{title}</h2>
+  <p>{text}</p>
+  <div class="buttons">
+    <button class="primary" bind:this={button} onclick={onconfirm}>{confirm}</button>
+    <button onclick={oncancel}>Cancel</button>
+  </div>
 </dialog>
 
 <style>
   dialog {
-    width: min(360px, 90vw);
-    padding: 20px;
+    width: min(380px, 90vw);
+    padding: 0;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
+    border-radius: 8px;
+    background: var(--menu);
     color: var(--text);
+    box-shadow: 0 16px 48px rgb(0 0 0 / 0.4);
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
+    background: rgb(0 0 0 / 0.35);
   }
   h2 {
-    margin: 0 0 12px;
-    font-size: 16px;
+    margin: 0;
+    padding: 20px 20px 8px;
+    font-size: 18px;
+    font-weight: 600;
   }
   p {
-    margin: 0 0 12px;
+    margin: 0;
+    padding: 0 20px 20px;
     overflow-wrap: anywhere;
   }
-  input {
-    width: 100%;
-    margin-bottom: 12px;
-  }
   .buttons {
-    display: flex;
-    justify-content: flex-end;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
   }
-  .primary {
-    background: var(--accent);
+  .buttons button {
+    height: 32px;
+    border-color: var(--line);
+    background: var(--field);
+  }
+  .buttons .primary,
+  .buttons .primary:hover {
     border-color: var(--accent);
-    color: #fff;
-  }
-  .primary.danger {
-    background: var(--danger);
-    border-color: var(--danger);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 </style>

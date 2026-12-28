@@ -1,28 +1,32 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { createFolder, deleteEntry, places as loadPlaces, renameEntry, type Entry, type Place } from './lib/backend/files'
+  import { places as loadPlaces, type Place } from './lib/backend/files'
+  import { actions, askDelete, confirmDelete, newFolder, startRename } from './lib/explorer/actions.svelte'
+  import CommandBar from './lib/explorer/CommandBar.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
   import FileList from './lib/explorer/FileList.svelte'
-  import Places from './lib/explorer/Places.svelte'
+  import NavPane from './lib/explorer/NavPane.svelte'
+  import NavRow from './lib/explorer/NavRow.svelte'
+  import { parent } from './lib/explorer/paths'
+  import StatusBar from './lib/explorer/StatusBar.svelte'
   import TitleBar from './lib/explorer/TitleBar.svelte'
-  import Toolbar from './lib/explorer/Toolbar.svelte'
   import { android } from './lib/platform/android'
   import { isAndroid } from './lib/platform/platform'
   import { settings } from './lib/settings/settings.svelte'
   import Dialog from './lib/ui/Dialog.svelte'
-
-  type Ask = { kind: 'new' } | { kind: 'rename' | 'delete'; entry: Entry }
+  import Menu from './lib/ui/Menu.svelte'
+  import Splitter from './lib/ui/Splitter.svelte'
 
   let places = $state<Place[]>([])
   let access = $state(android?.hasAccess() ?? true)
-  let ask = $state<Ask | null>(null)
+  let navRow = $state<NavRow>()
 
-  const shown = $derived(settings.showHidden ? explorer.entries : explorer.entries.filter((e) => !e.hidden))
+  const home = $derived(places[0]?.path ?? '')
 
   async function start() {
     await explorer.run(async () => {
       places = await loadPlaces()
-      if (places[0]) await explorer.start(places[0].path)
+      if (places[0]) await explorer.openTab(places[0].path)
     })
   }
 
@@ -30,26 +34,78 @@
     if (access) start()
   })
 
-  // The person grants access in Android's settings and comes back.
+  // Back from somewhere else: the folder may have changed. (Or, on a phone, access was just granted.)
   function returned() {
     if (document.visibilityState !== 'visible') return
     if (!access && android?.hasAccess()) {
       access = true
       start()
-    } else if (access && explorer.path) explorer.refresh()
+    } else if (access && explorer.path && !explorer.renaming) explorer.refresh()
   }
 
-  async function change(action: () => Promise<unknown>) {
-    // Started before the dialog closes, as the action reads what the dialog was about.
-    const running = explorer.run(action)
-    ask = null
-    if (await running) await explorer.refresh()
+  /** Moves the selection; in the grid, up and down go a whole line. */
+  function step(key: string) {
+    const list = explorer.shown
+    const tiles = [...document.querySelectorAll<HTMLElement>('.rows > [role=row]')]
+    const line = settings.view === 'grid' ? tiles.filter((t) => t.offsetTop === tiles[0]?.offsetTop).length : 1
+    const at = list.findIndex((e) => e.path === explorer.selected)
+    const by: Record<string, number> = { ArrowUp: -line, ArrowDown: line, ArrowLeft: -1, ArrowRight: 1, Home: -list.length, End: list.length }
+    const next = at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + by[key]!))
+    explorer.selected = list[next]?.path ?? null
+  }
+
+  function shortcut(e: KeyboardEvent): (() => unknown) | undefined {
+    const tab = () => {
+      const at = explorer.tabs.findIndex((t) => t.id === explorer.current)
+      const by = e.shiftKey ? explorer.tabs.length - 1 : 1
+      return explorer.switchTab(explorer.tabs[(at + by) % explorer.tabs.length]!.id)
+    }
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (e.altKey) {
+      const up = () => parent(explorer.path) && explorer.go(parent(explorer.path)!)
+      return { ArrowLeft: () => explorer.back(), ArrowRight: () => explorer.forward(), ArrowUp: up, d: () => navRow?.editAddress() }[key]
+    }
+    if (e.ctrlKey && e.shiftKey && key === 'n') return newFolder
+    if (e.ctrlKey) {
+      return {
+        t: () => explorer.openTab(home),
+        w: () => explorer.closeTab(explorer.current),
+        Tab: tab,
+        l: () => navRow?.editAddress(),
+        f: () => navRow?.focusSearch(),
+        r: () => explorer.refresh(),
+      }[key]
+    }
+    if (key === 'F5') return () => explorer.refresh()
+    if (key === 'F3') return () => navRow?.focusSearch()
+    if (key === 'F2') return () => startRename()
+    if (key === 'Delete') return () => askDelete()
+    if (key === 'Backspace') return () => explorer.back()
+    if (key === 'Escape') return () => (explorer.selected = null)
+    // A button that has the focus is pressed by Enter itself.
+    if (key === 'Enter' && !(e.target instanceof HTMLButtonElement)) return () => explorer.selection && explorer.open(explorer.selection)
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return () => step(key)
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement || actions.deleting || actions.menu) return
+    const run = shortcut(e)
+    if (!run) return
+    e.preventDefault()
+    run()
+  }
+
+  // The side buttons of a mouse.
+  function mouse(e: MouseEvent) {
+    if (e.button === 3) explorer.back()
+    if (e.button === 4) explorer.forward()
   }
 </script>
 
+<svelte:window onkeydown={keydown} onmouseup={mouse} oncontextmenu={(e) => e.target instanceof HTMLInputElement || e.preventDefault()} />
 <svelte:document onvisibilitychange={returned} />
 
-{#if !isAndroid}<TitleBar />{/if}
+{#if !isAndroid}<TitleBar {home} />{/if}
 
 {#if !access}
   <main class="center">
@@ -58,32 +114,30 @@
     <button onclick={() => android?.askAccess()}>Allow access</button>
   </main>
 {:else}
-  <Toolbar onnewfolder={() => explorer.path && (ask = { kind: 'new' })} />
+  <NavRow bind:this={navRow} />
+  <CommandBar />
   <div class="body">
-    <Places {places} />
-    <main>
+    <div class="nav" style:width="{settings.navWidth}px"><NavPane {places} /></div>
+    <Splitter width={settings.navWidth} side="left" onresize={(width) => (settings.navWidth = width)} />
+    <main class="card">
       {#if explorer.error}<p class="error" role="alert">{explorer.error}</p>{/if}
-      <FileList entries={shown} onrename={(entry) => (ask = { kind: 'rename', entry })} ondelete={(entry) => (ask = { kind: 'delete', entry })} />
-      {#if !explorer.loading && !explorer.error && !shown.length}<p class="empty">This folder is empty.</p>{/if}
+      <FileList />
     </main>
   </div>
-  <footer>{explorer.loading ? 'Loading…' : `${shown.length} ${shown.length === 1 ? 'item' : 'items'}`}<span>Reckoner {__APP_VERSION__}</span></footer>
+  <StatusBar />
 {/if}
 
-{#if ask?.kind === 'new'}
-  <Dialog title="New folder" value="New folder" confirm="Create" onconfirm={(name) => change(() => createFolder(explorer.path, name))} oncancel={() => (ask = null)} />
-{:else if ask?.kind === 'rename'}
-  {const entry = $derived(ask.entry)}
-  <Dialog title="Rename" value={entry.name} confirm="Rename" onconfirm={(name) => change(() => renameEntry(entry.path, name))} oncancel={() => (ask = null)} />
-{:else if ask?.kind === 'delete'}
-  {const entry = $derived(ask.entry)}
+{#if actions.menu}
+  <Menu {...actions.menu} onclose={() => (actions.menu = null)} />
+{/if}
+
+{#if actions.deleting}
   <Dialog
     title={isAndroid ? 'Delete for good?' : 'Move to the recycle bin?'}
-    text={isAndroid ? `${entry.name} cannot be brought back.` : entry.name}
+    text={isAndroid ? `${actions.deleting.name} cannot be brought back.` : actions.deleting.name}
     confirm="Delete"
-    danger
-    onconfirm={() => change(() => deleteEntry(entry.path))}
-    oncancel={() => (ask = null)}
+    onconfirm={confirmDelete}
+    oncancel={() => (actions.deleting = null)}
   />
 {/if}
 
@@ -92,39 +146,36 @@
     display: flex;
     flex: 1;
     min-height: 0;
+    padding: 8px 8px 0 0;
   }
-  main {
+  .nav {
+    flex: none;
+    min-height: 0;
+  }
+  .card {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-width: 0;
-    overflow: auto;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
   }
   .center {
     display: grid;
+    flex: 1;
     place-content: center;
     justify-items: center;
     padding: 24px;
     text-align: center;
   }
-  .error,
-  .empty {
-    margin: 16px;
-    color: var(--muted);
-  }
   .error {
+    flex: none;
+    margin: 0;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--line);
     color: var(--danger);
-  }
-  footer {
-    display: flex;
-    justify-content: space-between;
-    padding: 4px 12px;
-    border-top: 1px solid var(--line);
-    background: var(--panel);
-    color: var(--muted);
-    font-size: 12px;
-  }
-  @media (max-width: 640px) {
-    .body {
-      flex-direction: column;
-    }
   }
 </style>

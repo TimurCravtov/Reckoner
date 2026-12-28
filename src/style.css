@@ -1,30 +1,40 @@
 :root {
-  --bg: #fff;
-  --panel: #f6f6f6;
-  --text: #1a1a1a;
-  --muted: #6e6e6e;
-  --line: #e2e2e2;
-  --selected: #e7eefc;
-  --accent: #2f6fe0;
-  --danger: #c43838;
-  --titlebar: #dfe6f0;
-  --hover: rgb(0 0 0 / 0.07);
-  --folder: #e8a82c;
+  --titlebar: #dce5f2;
+  --bg: #ffffff;
+  --window: #eef1f6;
+  --panel: #fbfbfd;
+  --field: #ffffff;
+  --menu: #fbfbfd;
+  --text: #1b1b1b;
+  --muted: #5f6368;
+  --line: #e2e4e9;
+  --hover: rgb(0 0 0 / 0.05);
+  --selected: #cde8ff;
+  --selected-line: #99d1ff;
+  --accent: #005fb8;
+  --on-accent: #ffffff;
+  --danger: #c42b1c;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 4px 14px rgb(0 0 0 / 0.07);
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg: #16171a;
-  --panel: #1e1f23;
-  --text: #e8e8e8;
-  --muted: #9a9a9a;
-  --line: #303136;
-  --selected: #2a3550;
-  --accent: #5b93f5;
-  --danger: #e06060;
-  --titlebar: #101114;
-  --hover: rgb(255 255 255 / 0.08);
-  --folder: #f0bc4a;
+  --titlebar: #141519;
+  --bg: #1b1c20;
+  --window: #232428;
+  --panel: #2c2d32;
+  --field: #36373d;
+  --menu: #2c2d32;
+  --text: #ffffff;
+  --muted: #b9bbc2;
+  --line: #3a3c43;
+  --hover: rgb(255 255 255 / 0.065);
+  --selected: #374558;
+  --selected-line: #4f6a8c;
+  --accent: #60cdff;
+  --on-accent: #000000;
+  --danger: #ff99a4;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 6px 18px rgb(0 0 0 / 0.35);
   color-scheme: dark;
 }
 
@@ -40,17 +50,17 @@ body,
 }
 
 body {
-  background: var(--bg);
+  overflow: hidden;
+  background: var(--window);
   color: var(--text);
-  font: 14px system-ui, sans-serif;
+  font: 12px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   user-select: none;
+  cursor: default;
 }
 
 #app {
   display: flex;
   flex-direction: column;
-  /* The phone's status and navigation bars. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 button,
@@ -59,27 +69,27 @@ input {
   color: inherit;
 }
 
+/* Flat until pointed at, as in Explorer. */
 button {
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  cursor: pointer;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+}
+
+button:enabled:hover {
+  background: var(--hover);
 }
 
 button:disabled {
-  opacity: 0.35;
-  cursor: default;
+  opacity: 0.36;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 input {
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
   user-select: text;
-}
-
-[data-platform='android'] button {
-  -webkit-tap-highlight-color: transparent;
 }

@@ -1,121 +1,220 @@
 <script lang="ts">
   import type { Entry } from '../backend/files'
-  import Icon from '../ui/Icon.svelte'
   import { isAndroid } from '../platform/platform'
+  import { settings, sortBy, type Column } from '../settings/settings.svelte'
+  import FileIcon from '../ui/FileIcon.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import { moved, reorder } from '../ui/reorder'
+  import { entryMenu, folderMenu, showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { date, size } from './format'
+  import { category, date, kilobytes, typeName } from './format'
+  import NameInput from './NameInput.svelte'
 
-  interface Props {
-    entries: Entry[]
-    onrename: (entry: Entry) => void
-    ondelete: (entry: Entry) => void
+  const LABELS: Record<Column, string> = { name: 'Name', modified: 'Date modified', type: 'Type', size: 'Size' }
+  const WIDTHS: Record<Column, string> = { name: 'minmax(180px, 1fr)', modified: '140px', type: '130px', size: '90px' }
+
+  const template = $derived(settings.columns.map((c) => WIDTHS[c]).join(' '))
+
+  function cell(entry: Entry, column: Column) {
+    if (column === 'modified') return date(entry.modified)
+    if (column === 'type') return typeName(entry.name, entry.isDir)
+    return entry.isDir ? '' : kilobytes(entry.size)
   }
 
-  let { entries, onrename, ondelete }: Props = $props()
+  const kind = (entry: Entry) => (entry.isDir ? 'folder' : category(entry.name))
 
-  // A tap opens on a phone. With a mouse, a click selects and a double click opens.
+  // A click selects and a double click opens. A tap on a phone opens.
   function click(entry: Entry, e: MouseEvent) {
+    e.stopPropagation()
     explorer.selected = entry.path
-    // detail is 0 when Enter or Space pressed the button.
-    if (isAndroid || e.detail === 0) explorer.open(entry)
+    if (isAndroid) explorer.open(entry)
   }
 
-  function key(entry: Entry, e: KeyboardEvent) {
-    if (e.key === 'F2') onrename(entry)
-    else if (e.key === 'Delete') ondelete(entry)
+  function menu(e: MouseEvent, entry?: Entry) {
+    e.preventDefault()
+    e.stopPropagation()
+    explorer.selected = entry?.path ?? null
+    showMenu(e, entry ? entryMenu(entry) : folderMenu())
+  }
+
+  // Keeps the entry picked with the keyboard in sight.
+  function follow(selected: boolean) {
+    return (node: HTMLElement) => {
+      if (selected) node.scrollIntoView({ block: 'nearest' })
+    }
   }
 </script>
 
-<ul>
-  {#each entries as entry (entry.path)}
-    <li class={{ selected: explorer.selected === entry.path, hidden: entry.hidden }}>
-      <button class="main" onclick={(e) => click(entry, e)} ondblclick={() => isAndroid || explorer.open(entry)} onkeydown={(e) => key(entry, e)}>
-        <span class={['icon', entry.isDir && 'folder']}><Icon name={entry.isDir ? 'folder' : 'file'} /></span>
-        <span class="name">{entry.name}</span>
-        <span class="size">{entry.isDir ? '' : size(entry.size)}</span>
-        <span class="date">{date(entry.modified)}</span>
-      </button>
-      <button class="action" title="Rename (F2)" aria-label="Rename {entry.name}" onclick={() => onrename(entry)}><Icon name="rename" /></button>
-      <button class="action" title="Delete (Del)" aria-label="Delete {entry.name}" onclick={() => ondelete(entry)}><Icon name="delete" /></button>
-    </li>
-  {/each}
-</ul>
+<!-- svelte-ignore a11y_click_events_have_key_events (the keys are handled for the whole window, in App.svelte) -->
+<div class={['list', settings.view]} role="grid" tabindex="-1" style:--columns={template} onclick={() => (explorer.selected = null)} oncontextmenu={(e) => menu(e)}>
+  {#if settings.view === 'details'}
+    <div class="head" role="row">
+      {#each settings.columns as column, i (column)}
+        <button
+          role="columnheader"
+          class={column}
+          {@attach reorder('column', i, (from, to) => (settings.columns = moved(settings.columns, from, to)))}
+          onclick={(e) => (e.stopPropagation(), sortBy(column))}
+        >
+          {LABELS[column]}
+          {#if settings.sortKey === column}<span class="way"><Icon name={settings.ascending ? 'chevronUp' : 'chevronDown'} size={12} /></span>{/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="rows">
+    {#each explorer.shown as entry (entry.path)}
+      <div
+        class={['row', { selected: explorer.selected === entry.path, hidden: entry.hidden }]}
+        role="row"
+        tabindex="-1"
+        aria-selected={explorer.selected === entry.path}
+        title={settings.view === 'grid' ? entry.name : undefined}
+        {@attach follow(explorer.selected === entry.path)}
+        onclick={(e) => click(entry, e)}
+        ondblclick={() => explorer.open(entry)}
+        onauxclick={(e) => e.button === 1 && entry.isDir && explorer.openTab(entry.path)}
+        oncontextmenu={(e) => menu(e, entry)}
+      >
+        {#if settings.view === 'grid'}
+          <FileIcon kind={kind(entry)} size={52} />
+          {#if explorer.renaming === entry.path}<NameInput {entry} />{:else}<span class="name">{entry.name}</span>{/if}
+        {:else}
+          {#each settings.columns as column (column)}
+            {#if column === 'name'}
+              <div class="cell name" role="gridcell">
+                <FileIcon kind={kind(entry)} size={18} />
+                {#if explorer.renaming === entry.path}<NameInput {entry} />{:else}<span>{entry.name}</span>{/if}
+              </div>
+            {:else}
+              <div class={['cell', column]} role="gridcell">{cell(entry, column)}</div>
+            {/if}
+          {/each}
+        {/if}
+      </div>
+    {/each}
+  </div>
+
+  {#if !explorer.loading && !explorer.error && !explorer.shown.length}
+    <p>{explorer.query ? 'No items match your search.' : 'This folder is empty.'}</p>
+  {/if}
+</div>
 
 <style>
-  ul {
-    margin: 0;
-    padding: 4px 8px;
-    list-style: none;
+  .list {
+    height: 100%;
+    overflow: auto;
+    outline: none;
   }
-  li {
+  .head,
+  .details .row {
+    display: grid;
+    grid-template-columns: var(--columns);
+    min-width: min-content;
+    padding: 0 8px;
+  }
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .head button {
     display: flex;
     align-items: center;
-    border-radius: 6px;
-  }
-  li.selected {
-    background: var(--selected);
-  }
-  li.hidden .main {
-    opacity: 0.55;
-  }
-  button {
-    border-color: transparent;
-    background: none;
-  }
-  .main {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+    justify-content: space-between;
+    height: 30px;
+    border-radius: 0;
+    color: var(--muted);
     text-align: left;
   }
-  .icon {
+  .head button:not(:last-child) {
+    border-right-color: var(--line);
+  }
+  .head button.size {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .head button:global([data-over]) {
+    box-shadow: inset 2px 0 var(--accent);
+  }
+  .way {
     display: grid;
-    color: var(--muted);
   }
-  .icon.folder {
-    color: var(--accent);
+  .details .rows {
+    padding: 4px 0;
   }
-  .name {
-    flex: 1;
+  .row {
+    border: 1px solid transparent;
+    border-radius: 4px;
+    outline: none;
+  }
+  .details .row {
+    height: 30px;
+    margin: 0 4px;
+    padding: 0 3px;
+    align-items: center;
+  }
+  .row:hover {
+    background: var(--hover);
+  }
+  .row.selected {
+    border-color: var(--selected-line);
+    background: var(--selected);
+  }
+  .row.hidden {
+    opacity: 0.55;
+  }
+  .cell {
     overflow: hidden;
+    padding: 0 8px;
+    color: var(--muted);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .size,
-  .date {
-    flex: none;
-    width: 100px;
-    color: var(--muted);
-    font-size: 12px;
+  .cell.size {
     text-align: right;
   }
-  .action {
+  .cell.name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+  }
+  .cell.name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cell :global(svg) {
+    flex: none;
+  }
+  .grid .rows {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 6px;
+    padding: 10px;
+  }
+  .grid .row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 4px 6px;
+    text-align: center;
+  }
+  .grid .name {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  p {
+    margin: 24px;
     color: var(--muted);
-  }
-  /* With a mouse the actions show on the row in use; a touch screen has no hover, so there they stay. */
-  @media (hover: hover) {
-    li:hover {
-      background: var(--selected);
-    }
-    .action {
-      opacity: 0;
-    }
-    li:hover .action,
-    li.selected .action,
-    .action:focus-visible {
-      opacity: 1;
-    }
-  }
-  @media (max-width: 640px) {
-    .size,
-    .date {
-      display: none;
-    }
-    .main {
-      min-height: 44px;
-    }
+    text-align: center;
   }
 </style>
