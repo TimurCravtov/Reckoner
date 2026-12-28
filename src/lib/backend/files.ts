@@ -20,6 +20,17 @@ export const listDir = (path: string) => invoke<Entry[]>('list_dir', { path })
 export const createFolder = (dir: string, name: string) => invoke<void>('create_folder', { dir, name })
 export const renameEntry = (path: string, name: string) => invoke<void>('rename_entry', { path, name })
 export const deleteEntry = (path: string) => invoke<void>('delete_entry', { path })
+export interface FolderSize {
+  bytes: number
+  files: number
+  /** Folders inside that could not be read. */
+  skipped: number
+}
+
+/** Null if it was called off, with the same number. */
+export const folderSize = (id: number, path: string) => invoke<FolderSize | null>('folder_size', { id, path })
+export const stopFolderSize = (id: number) => invoke<void>('stop_folder_size', { id })
+
 export interface Space {
   total: number
   free: number

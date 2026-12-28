@@ -1,5 +1,6 @@
 // The tabs, and the panes they are in.
 import type { Place } from '../backend/files'
+import { folderSizes } from './folderSizes.svelte'
 import * as screen from './panes'
 import { HOME } from './places'
 import { View } from './view.svelte'
@@ -79,7 +80,8 @@ class Explorer {
   }
 
   /** Reads every folder on screen again, as a change may show in more than one. */
-  refresh() {
+  refresh(recount = true) {
+    if (recount) folderSizes.recount()
     return Promise.all(this.panes.map((pane) => pane.view.load()))
   }
 }

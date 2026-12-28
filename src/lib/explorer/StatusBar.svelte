@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../ui/Icon.svelte'
+  import { folderSizes } from './folderSizes.svelte'
   import { size } from './format'
   import type { View } from './view.svelte'
 
@@ -7,13 +8,25 @@
 
   const count = $derived(view.shown.length)
   const selected = $derived(view.selection)
+  const folder = $derived(selected?.isDir ? folderSizes.known.get(selected.path) : undefined)
+
+  $effect(() => {
+    if (selected?.isDir) return folderSizes.want(selected.path)
+  })
+
+  function details() {
+    if (!selected) return ''
+    if (!selected.isDir) return size(selected.size)
+    if (!folder) return 'counting…'
+    return `${folderSizes.text(selected.path)} · ${folder.files.toLocaleString()} ${folder.files === 1 ? 'file' : 'files'}`
+  }
 </script>
 
 <footer>
   <span>{view.loading ? 'Loading…' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
   {#if selected}
     <span class="line"></span>
-    <span>1 item selected{selected.isDir ? '' : ` · ${size(selected.size)}`}</span>
+    <span title={folder?.skipped ? `At least: ${folder.skipped} folders inside could not be read` : undefined}>1 item selected · {details()}</span>
   {/if}
   <span class="space"></span>
   <button title="Details" aria-label="Details view" aria-pressed={view.layout === 'details'} onclick={() => view.show('details')}><Icon name="view" size={14} /></button>

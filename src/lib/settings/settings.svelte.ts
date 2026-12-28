@@ -7,6 +7,8 @@ const defaults = {
   theme: (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') as 'light' | 'dark',
   animations: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   showHidden: false,
+  /** Count every folder in the list, not only the one selected. */
+  folderSizes: false,
   view: 'details' as 'details' | 'grid',
   sortKey: 'name' as SortKey,
   ascending: true,

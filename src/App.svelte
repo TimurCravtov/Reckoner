@@ -37,7 +37,7 @@
     if (!access && android?.hasAccess()) {
       access = true
       start()
-    } else if (access && !explorer.panes.some((pane) => pane.view.renaming)) explorer.refresh()
+    } else if (access && !explorer.panes.some((pane) => pane.view.renaming)) explorer.refresh(false)
   }
 
   /** Moves the selection; in the grid, up and down go a whole line. */

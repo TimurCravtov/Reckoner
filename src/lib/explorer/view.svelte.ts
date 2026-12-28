@@ -1,6 +1,7 @@
 // One tab: where it has been, and the folder it shows.
 import { listDir, openFile, type Entry } from '../backend/files'
 import { settings } from '../settings/settings.svelte'
+import { folderSizes } from './folderSizes.svelte'
 import { parent } from './paths'
 import { HOME } from './places'
 import { sortEntries, type SortKey } from './sort'
@@ -30,7 +31,10 @@ export class View {
   shown = $derived.by(() => {
     const query = this.query.trim().toLowerCase()
     const entries = this.entries.filter((e) => (settings.showHidden || !e.hidden) && e.name.toLowerCase().includes(query))
-    return sortEntries(entries, this.sortKey, this.ascending)
+    if (this.sortKey !== 'size') return sortEntries(entries, this.sortKey, this.ascending)
+    // Folders have a size to go by once they are counted.
+    const sized = entries.map((e) => (e.isDir ? { ...e, size: folderSizes.known.get(e.path)?.bytes ?? 0 } : e))
+    return sortEntries(sized, 'size', this.ascending)
   })
 
   selection = $derived(this.shown.find((e) => e.path === this.selected))

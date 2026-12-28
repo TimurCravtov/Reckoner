@@ -10,7 +10,8 @@
   import { moved, reorder } from '../ui/reorder'
   import { entryMenu, folderMenu, showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { category, date, kilobytes, typeName } from './format'
+  import { folderSizes } from './folderSizes.svelte'
+  import { category, date, size, typeName } from './format'
   import NameInput from './NameInput.svelte'
   import type { View } from './view.svelte'
 
@@ -34,8 +35,14 @@
   function cell(entry: Entry, column: Column) {
     if (column === 'modified') return date(entry.modified)
     if (column === 'type') return typeName(entry.name, entry.isDir)
-    return entry.isDir ? '' : kilobytes(entry.size)
+    return entry.isDir ? folderSizes.text(entry.path) || (settings.folderSizes ? '…' : '') : size(entry.size)
   }
+
+  $effect(() => {
+    if (!settings.folderSizes) return
+    const stops = view.shown.filter((e) => e.isDir).map((e) => folderSizes.want(e.path))
+    return () => stops.forEach((stop) => stop())
+  })
 
   const kind = (entry: Entry) => (entry.isDir ? 'folder' : category(entry.name))
 
@@ -100,6 +107,7 @@
           {#if view.layout === 'grid'}
             <FileIcon kind={kind(entry)} size={52} />
             {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span class="name">{entry.name}</span>{/if}
+            {#if settings.folderSizes}<span class="note">{cell(entry, 'size')}</span>{/if}
           {:else}
             {#each columns as column (column)}
               {#if column === 'name'}
@@ -260,6 +268,10 @@
   }
   .grid .row:active > :global(svg) {
     scale: 0.97;
+  }
+  .note {
+    color: var(--muted);
+    font-size: 11px;
   }
   .grid .name {
     display: -webkit-box;

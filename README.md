@@ -8,6 +8,7 @@ A small file explorer for computers and Android phones, built with Rust, [Tauri]
 - Browse folders, with Back, Forward, Up and a clickable path
 - Tabs, and split view: Alt + click a tab to give it a pane of its own, and again to bring it back
 - Sort, search, and a details or large icons view, each tab with its own
+- The size of a folder when it is selected, or of all of them with View > Folder sizes
 - Shortcuts to the usual folders and drives
 - Open a file in the app the system has for it
 - Make a folder, rename, delete (to the recycle bin on a computer)

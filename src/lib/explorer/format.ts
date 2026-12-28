@@ -11,11 +11,6 @@ export function size(bytes: number): string {
   return `${unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)} ${UNITS[unit]}`
 }
 
-/** The Size column: always kilobytes, rounded up, so that sizes can be compared at a glance. */
-export function kilobytes(bytes: number): string {
-  return `${Math.ceil(bytes / 1024).toLocaleString()} KB`
-}
-
 export function date(ms: number | null): string {
   if (ms === null) return ''
   return new Date(ms).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
