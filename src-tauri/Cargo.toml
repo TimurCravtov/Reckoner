@@ -1,0 +1,29 @@
+[package]
+name = "reckoner"
+version = "0.1.0"
+description = "Reckoner :: a small file explorer"
+edition = "2021"
+
+[lib]
+name = "reckoner_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+
+# Computers delete to the recycle bin; phones have none (files.rs).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+trash = "5"
+
+# Small, fast release binaries.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

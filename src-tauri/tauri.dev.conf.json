@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Reckoner Dev",
+  "identifier": "dev.reckoner.app.dev",
+  "app": {
+    "windows": [
+      { "title": "Reckoner Dev", "width": 1000, "height": 700, "minWidth": 480, "minHeight": 400 }
+    ]
+  },
+  "bundle": {
+    "icon": ["icons/dev/32x32.png", "icons/dev/128x128.png", "icons/dev/128x128@2x.png", "icons/dev/icon.png", "icons/dev/icon.ico"]
+  }
+}

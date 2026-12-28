@@ -1,0 +1,25 @@
+logs
+*.log
+
+node_modules
+dist
+*.local
+
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# Rust / Tauri
+src-tauri/target
+src-tauri/gen/schemas
+
+# Local secrets
+.env
+.env.*
+
+# Built installers and APKs
+/release/
+
+# Notes for Claude Code about this machine
+CLAUDE.local.md

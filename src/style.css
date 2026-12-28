@@ -1,0 +1,79 @@
+:root {
+  --bg: #fff;
+  --panel: #f6f6f6;
+  --text: #1a1a1a;
+  --muted: #6e6e6e;
+  --line: #e2e2e2;
+  --selected: #e7eefc;
+  --accent: #2f6fe0;
+  --danger: #c43838;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #16171a;
+  --panel: #1e1f23;
+  --text: #e8e8e8;
+  --muted: #9a9a9a;
+  --line: #303136;
+  --selected: #2a3550;
+  --accent: #5b93f5;
+  --danger: #e06060;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px system-ui, sans-serif;
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  /* The phone's status and navigation bars. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+input {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  user-select: text;
+}
+
+[data-platform='android'] button {
+  -webkit-tap-highlight-color: transparent;
+}
