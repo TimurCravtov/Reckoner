@@ -4,7 +4,7 @@ import { settings } from '../settings/settings.svelte'
 import { folderSizes } from './folderSizes.svelte'
 import { parent } from './paths'
 import { span, toggled } from './picking'
-import { HOME, isPage, PC } from './places'
+import { HOME, isPage, PC, TASKS } from './places'
 import { sortEntries, type SortKey } from './sort'
 
 export class View {
@@ -36,7 +36,7 @@ export class View {
   path = $derived(this.history[this.at] ?? '')
 
   /** Whether the list is what a search from one of the app's own pages found, all over the disk. */
-  finding = $derived(isPage(this.path) && this.query.trim() !== '')
+  finding = $derived(isPage(this.path) && this.path !== TASKS && this.query.trim() !== '')
 
   /** What the list shows: filtered and in order. */
   shown = $derived.by(() => {
@@ -137,7 +137,7 @@ export class View {
   }
 
   /** The folder this one is in; from a drive, the page with all of them; then the main page; from there, nothing. */
-  above = $derived(this.path === HOME ? null : this.path === PC ? HOME : (parent(this.path) ?? (/^[a-z]:/i.test(this.path) ? PC : HOME)))
+  above = $derived(this.path === HOME ? null : isPage(this.path) ? HOME : (parent(this.path) ?? (/^[a-z]:/i.test(this.path) ? PC : HOME)))
 
   up() {
     if (this.above !== null) return this.go(this.above)

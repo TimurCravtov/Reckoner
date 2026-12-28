@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test scripts/format.test.mjs scripts/paths.test.mjs scripts/sort.test.mjs scripts/panes.test.mjs scripts/picking.test.mjs scripts/zoom.test.mjs scripts/preview.test.mjs",
+    "test": "node --test scripts/format.test.mjs scripts/paths.test.mjs scripts/sort.test.mjs scripts/panes.test.mjs scripts/picking.test.mjs scripts/zoom.test.mjs scripts/preview.test.mjs scripts/tasks.test.mjs",
     "tauri": "tauri",
     "app": "tauri dev --config src-tauri/tauri.dev.conf.json"
   },

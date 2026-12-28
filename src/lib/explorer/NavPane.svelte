@@ -2,7 +2,7 @@
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { grouped, HOME, kindOf, labelOf, PC } from './places'
+  import { grouped, HOME, kindOf, labelOf, PC, TASKS } from './places'
 
   const { folders, drives, clouds } = $derived(grouped(explorer.places))
 </script>
@@ -48,6 +48,8 @@
       <div class="inner">{@render row(drive.path, labelOf(drive), 'drive')}</div>
     {/each}
   {/if}
+  <hr />
+  {@render row(TASKS, TASKS, 'tasks')}
 </nav>
 
 <style>

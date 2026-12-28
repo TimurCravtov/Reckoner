@@ -3,12 +3,13 @@
   import { cubicOut } from 'svelte/easing'
   import { fly, slide } from 'svelte/transition'
   import { isAndroid } from '../platform/platform'
+  import TaskPage from '../tasks/TaskPage.svelte'
   import { pop, time } from '../ui/motion'
   import CommandBar from './CommandBar.svelte'
   import { explorer } from './explorer.svelte'
   import FileList from './FileList.svelte'
   import NavRow from './NavRow.svelte'
-  import { grouped, isPage, PC } from './places'
+  import { grouped, isPage, PC, TASKS } from './places'
   import StartPage from './StartPage.svelte'
   import StatusBar from './StatusBar.svelte'
   import TabStrip from './TabStrip.svelte'
@@ -49,7 +50,9 @@
       <NavRow {view} />
       {#if !isPage(view.path) || view.finding}<CommandBar {view} />{/if}
       {#if view.error}<p role="alert" transition:slide={{ duration: time(160) }}>{view.error}</p>{/if}
-      {#if isPage(view.path) && !view.finding}
+      {#if view.path === TASKS}
+        <TaskPage {view} />
+      {:else if isPage(view.path) && !view.finding}
         <StartPage {view} />
       {:else}
         <FileList {view} />

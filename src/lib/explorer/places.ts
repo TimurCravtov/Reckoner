@@ -7,9 +7,11 @@ import { crumbs } from './paths.ts'
 export const HOME = ''
 /** The page with the drives. Typed as an address, it leads there too. */
 export const PC = 'This PC'
+/** What is running on the computer. */
+export const TASKS = 'Task manager'
 
 /** A page of the app's own, with no files to list or change. */
-export const isPage = (path: string) => path === HOME || path === PC
+export const isPage = (path: string) => path === HOME || path === PC || path === TASKS
 
 const KINDS: Record<string, Kind> = { Desktop: 'desktop', Documents: 'documents', Downloads: 'downloads', Pictures: 'pictures', Computer: 'computer' }
 
@@ -25,10 +27,10 @@ export const grouped = (places: Place[]) => ({
 })
 
 /** The last part of a path, or the page's name. */
-export const nameOf = (path: string) => (path === HOME ? 'Home' : path === PC ? PC : crumbs(path).at(-1)!.name)
+export const nameOf = (path: string) => (path === HOME ? 'Home' : isPage(path) ? path : crumbs(path).at(-1)!.name)
 
 /** The icon of a tab. */
-export const iconOf = (path: string): Kind => (path === HOME ? 'home' : path === PC ? 'computer' : /^[A-Z]:\\?$/i.test(path) ? 'drive' : /\.zip$/i.test(path) ? 'archive' : 'folder')
+export const iconOf = (path: string): Kind => (path === HOME ? 'home' : path === PC ? 'computer' : path === TASKS ? 'tasks' : /^[A-Z]:\\?$/i.test(path) ? 'drive' : /\.zip$/i.test(path) ? 'archive' : 'folder')
 
 /** The person's own folder goes by its name, as "Home" is the main page. */
 export const labelOf = (place: Place) => (isDrive(place) ? `Drive (${place.name})` : place.name === 'Home' ? nameOf(place.path) : place.name)

@@ -72,6 +72,7 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 | `Alt + Left` / `Right` / `Up` | Back, Forward, Up (`Backspace` also goes back) |
 | `Ctrl + L` or `Alt + D` | Type a path in the address bar |
 | `Ctrl + F` or `F3` | Search |
+| Hold `Ctrl` in the task manager | Stop updating the list, as **Pause** does |
 | `Ctrl + Shift + N` | New folder |
 | `F2` / `Delete` / `F5` (`Ctrl + R`) | Rename / delete / refresh |
 | `Ctrl + A` | Select all |

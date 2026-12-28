@@ -24,6 +24,20 @@ pub fn default_app(ending: String) -> Option<App> {
     }
 }
 
+/// The name and icon of a program itself.
+#[tauri::command(async)]
+pub fn program(path: String) -> Option<App> {
+    #[cfg(windows)]
+    {
+        std::thread::spawn(move || windows_shell::program(&path)).join().ok().flatten()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
 #[cfg(windows)]
 mod windows_shell {
     use windows::core::{HSTRING, PWSTR};
@@ -31,6 +45,7 @@ mod windows_shell {
     use windows::Win32::Graphics::Gdi::{
         DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HBITMAP,
     };
+    use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{
         AssocQueryStringW, IShellItemImageFactory, SHCreateItemFromParsingName, ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR, ASSOCSTR_APPID,
@@ -40,12 +55,44 @@ mod windows_shell {
     /// Enough for a badge on a large icon.
     const SIDE: i32 = 64;
 
+    pub fn program(path: &str) -> Option<super::App> {
+        with_shell(|| Some(super::App { name: description(path).unwrap_or_default(), icon: icon(path)? }))
+    }
+
+    /// What a program says it is, such as "Google Chrome" for chrome.exe.
+    fn description(path: &str) -> Option<String> {
+        let path = HSTRING::from(path);
+        // SAFETY: `info` is as long as Windows asks for, and what is found points into it and is read before it goes.
+        unsafe {
+            let len = GetFileVersionInfoSizeW(&path, None);
+            let mut info = vec![0u8; len as usize];
+            GetFileVersionInfoW(&path, None, len, info.as_mut_ptr().cast()).ok()?;
+            let find = |what: &str| {
+                let (mut at, mut len) = (std::ptr::null_mut(), 0);
+                VerQueryValueW(info.as_ptr().cast(), &HSTRING::from(what), &mut at, &mut len).as_bool().then_some((at, len)).filter(|(at, len)| !at.is_null() && *len > 0)
+            };
+            // The texts are kept by language: the first one there is.
+            let (at, len) = find("\\VarFileInfo\\Translation")?;
+            if len < 4 {
+                return None;
+            }
+            let [language, page] = at.cast::<[u16; 2]>().read_unaligned();
+            let (at, len) = find(&format!("\\StringFileInfo\\{language:04x}{page:04x}\\FileDescription"))?;
+            let text = String::from_utf16_lossy(std::slice::from_raw_parts(at.cast::<u16>(), len as usize));
+            Some(text.trim_matches(['\0', ' ']).to_string()).filter(|text| !text.is_empty())
+        }
+    }
+
     pub fn app(ending: &str) -> Option<super::App> {
+        with_shell(|| find(ending))
+    }
+
+    fn with_shell<T>(work: impl FnOnce() -> Option<T>) -> Option<T> {
         // SAFETY: undone below, on the same thread, after everything made in between is gone.
         if unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_err() {
             return None;
         }
-        let found = find(ending);
+        let found = work();
         unsafe { CoUninitialize() };
         found
     }
@@ -148,6 +195,14 @@ mod tests {
         let mut old = [1, 2, 3, 0];
         super::to_rgba(&mut old);
         assert_eq!(old, [3, 2, 1, 255]);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_program_says_what_it_is() {
+        let notepad = super::program("C:\\Windows\\System32\\notepad.exe".into()).unwrap();
+        assert!(!notepad.name.is_empty() && notepad.icon.starts_with(b"\x89PNG"));
+        assert!(super::program("C:\\no\\such.exe".into()).is_none());
     }
 
     #[test]

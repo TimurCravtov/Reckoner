@@ -1,22 +1,58 @@
 mod apps;
 mod files;
 mod places;
+#[cfg(desktop)]
+mod ready;
 mod search;
 mod sizes;
 mod stops;
+mod tasks;
 mod zips;
+
+use tauri::{AppHandle, Wry};
+
+/// Made here and not by Tauri itself, as at sign-in it starts without one.
+fn open_window(app: &AppHandle) -> tauri::Result<()> {
+    let config = &app.config().app.windows[0];
+    tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
+    Ok(())
+}
+
+#[cfg(desktop)]
+fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    let launcher = tauri_plugin_autostart::MacosLauncher::LaunchAgent;
+    // Started a second time, it shows the one that is running. This has to come before the others.
+    builder
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| ready::show(app)))
+        .plugin(tauri_plugin_autostart::init(launcher, Some(vec![ready::QUIET])))
+        .plugin(ready::plugin())
+}
+
+#[cfg(mobile)]
+fn plugins(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    builder
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    plugins(tauri::Builder::default())
         .plugin(tauri_plugin_opener::init())
         .manage(stops::Stops::default())
-        .setup(|_| {
+        .manage(tasks::Watch::default())
+        .setup(|app| {
             std::thread::spawn(zips::clean);
-            Ok(())
+            #[cfg(desktop)]
+            {
+                ready::set_up(app.handle())?;
+                if std::env::args().any(|arg| arg == ready::QUIET) {
+                    return Ok(());
+                }
+            }
+            Ok(open_window(app.handle())?)
         })
         .invoke_handler(tauri::generate_handler![
             apps::default_app,
+            apps::program,
             files::list_dir,
             files::create_folder,
             files::rename_entry,
@@ -28,10 +64,21 @@ pub fn run() {
             search::search_files,
             sizes::folder_size,
             stops::stop_work,
+            tasks::tasks,
+            tasks::end_tasks,
             zips::file_on_disk,
             zips::extract_zip,
             zips::compress_files,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Reckoner");
+        .build(tauri::generate_context!())
+        .expect("error while starting Reckoner")
+        .run(|_app, _event| {
+            // No code: the last window was closed, and nobody asked to quit.
+            #[cfg(desktop)]
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = _event {
+                if ready::stays(_app) {
+                    api.prevent_exit();
+                }
+            }
+        });
 }
