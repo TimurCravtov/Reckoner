@@ -1,5 +1,5 @@
 // One tab: where it has been, and the folder it shows.
-import { listDir, openFile, type Entry } from '../backend/files'
+import { listDir, openFile, searchFiles, stopWork, workId, type Entry } from '../backend/files'
 import { settings } from '../settings/settings.svelte'
 import { folderSizes } from './folderSizes.svelte'
 import { parent } from './paths'
@@ -35,9 +35,12 @@ export class View {
 
   path = $derived(this.history[this.at] ?? '')
 
+  /** Whether the list is what a search from one of the app's own pages found, all over the disk. */
+  finding = $derived(isPage(this.path) && this.query.trim() !== '')
+
   /** What the list shows: filtered and in order. */
   shown = $derived.by(() => {
-    const query = this.query.trim().toLowerCase()
+    const query = this.finding ? '' : this.query.trim().toLowerCase()
     const entries = this.entries.filter((e) => (settings.showHidden || !e.hidden) && e.name.toLowerCase().includes(query))
     if (this.sortKey !== 'size') return sortEntries(entries, this.sortKey, this.ascending)
     // Folders have a size to go by once they are counted.
@@ -85,6 +88,10 @@ export class View {
   }
 
   #request = 0
+  #search = 0
+  #sought = ''
+  #wait = 0
+  #roots: string[] = []
   #loaded = ''
 
   constructor(id: number, path: string) {
@@ -158,6 +165,46 @@ export class View {
     }
   }
 
+  /** Searches these folders for what is typed, unless that is what the list already shows. */
+  find(roots: string[], again = false) {
+    const query = this.finding ? this.query.trim() : ''
+    const sought = JSON.stringify([query, roots, settings.showHidden])
+    if (sought === this.#sought && !again) return
+    this.#sought = sought
+    this.#roots = roots
+    clearTimeout(this.#wait)
+    if (this.#search) stopWork(this.#search)
+    this.#search = 0
+    if (!isPage(this.path)) return
+    this.loading = !!query
+    if (!query) {
+      this.entries = []
+      return
+    }
+    // Not at every key.
+    this.#wait = window.setTimeout(async () => {
+      const id = (this.#search = workId())
+      let found: Entry[] = []
+      const show = () => {
+        if (id === this.#search) this.entries = found
+      }
+      try {
+        await searchFiles(id, roots, query, settings.showHidden, (more) => {
+          found = [...found, ...more]
+          show()
+        })
+        // Also when nothing was found, as what an earlier search found is still there.
+        show()
+      } catch (e) {
+        if (id === this.#search) this.error = String(e)
+      }
+      if (id === this.#search) {
+        this.#search = 0
+        this.loading = false
+      }
+    }, 200)
+  }
+
   /** Reads the folder, anew if it is the one already shown. */
   async load() {
     const path = this.path
@@ -173,6 +220,7 @@ export class View {
     this.loading = !isPage(path)
     if (isPage(path)) {
       this.zip = null
+      this.find(this.#roots, true)
       return
     }
     try {

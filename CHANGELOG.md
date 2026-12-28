@@ -14,6 +14,7 @@
 - Click a picture or a PDF to see it on the right. Pictures zoom with the mouse wheel; sections and links in a PDF can be clicked.
 - Each file shows the icon of the app that opens it.
 - Open ZIP files like folders, extract them, and compress files into new ones.
+- Search from Home finds files in all your folders, and from This PC on every drive.
 - Zoom in and out with Ctrl + mouse wheel, or Ctrl and +, - or 0.
 - This PC shows your drives and the free space on each.
 - Sort and search a folder, and switch to large icons.

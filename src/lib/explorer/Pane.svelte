@@ -8,7 +8,7 @@
   import { explorer } from './explorer.svelte'
   import FileList from './FileList.svelte'
   import NavRow from './NavRow.svelte'
-  import { isPage } from './places'
+  import { grouped, isPage, PC } from './places'
   import StartPage from './StartPage.svelte'
   import StatusBar from './StatusBar.svelte'
   import TabStrip from './TabStrip.svelte'
@@ -30,6 +30,13 @@
   /** The part of the pane a dragged tab would take. */
   const zone = $derived(tabDrag.drop && 'side' in tabDrag.drop && tabDrag.drop.pane === index ? tabDrag.drop.side : null)
 
+  // From This PC the drives are searched; from Home, the person's own folders.
+  const roots = $derived.by(() => {
+    const { folders, drives, clouds } = grouped(explorer.places)
+    return [...(view.path === PC ? drives : folders), ...clouds].map((place) => place.path)
+  })
+  $effect(() => view.find(roots))
+
   const use = () => active || explorer.pick(view.id)
 </script>
 
@@ -40,9 +47,9 @@
   <div class="body">
     {#key view.id}
       <NavRow {view} />
-      {#if !isPage(view.path)}<CommandBar {view} />{/if}
+      {#if !isPage(view.path) || view.finding}<CommandBar {view} />{/if}
       {#if view.error}<p role="alert" transition:slide={{ duration: time(160) }}>{view.error}</p>{/if}
-      {#if isPage(view.path)}
+      {#if isPage(view.path) && !view.finding}
         <StartPage {view} />
       {:else}
         <FileList {view} />

@@ -3,6 +3,7 @@
   import type { Items } from '../ui/Menu.svelte'
   import { askDelete, newFolder, showMenu, sortMenu, startRename, viewMenu } from './actions.svelte'
   import { extract, extractChosen, isZip } from './jobs.svelte'
+  import { isPage } from './places'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
@@ -18,7 +19,7 @@
     <button onclick={() => extract(view.zip!, true)}><span class="accent"><Icon name="extract" size={18} /></span> <span class="word">Extract all</span></button>
     <button disabled={!view.chosen.length} onclick={() => extractChosen(view)}>Extract selected</button>
   {:else}
-    <button title="New folder (Ctrl+Shift+N)" onclick={newFolder}>
+    <button title="New folder (Ctrl+Shift+N)" disabled={isPage(view.path)} onclick={newFolder}>
       <span class="accent"><Icon name="add" size={18} /></span> <span class="word">New folder</span>
     </button>
     <span class="line"></span>

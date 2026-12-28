@@ -1,6 +1,7 @@
 mod apps;
 mod files;
 mod places;
+mod search;
 mod sizes;
 mod stops;
 mod zips;
@@ -24,6 +25,7 @@ pub fn run() {
             files::open_link,
             places::places,
             places::drive_space,
+            search::search_files,
             sizes::folder_size,
             stops::stop_work,
             zips::file_on_disk,

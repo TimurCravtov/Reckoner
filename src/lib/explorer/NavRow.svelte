@@ -66,18 +66,16 @@
     {/if}
   </div>
 
-  {#if !isPage(view.path)}
-    <div class="field search">
-      <input
-        bind:value={view.query}
-        aria-label="Search this folder"
-        placeholder="Search {trail.at(-1)?.name ?? ''}"
-        spellcheck="false"
-        onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
-      />
-      <Icon name="search" size={14} />
-    </div>
-  {/if}
+  <div class="field search">
+    <input
+      bind:value={view.query}
+      aria-label="Search"
+      placeholder={view.path === HOME ? 'Search your files' : `Search ${nameOf(view.path)}`}
+      spellcheck="false"
+      onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
+    />
+    <Icon name="search" size={14} />
+  </div>
 </div>
 
 <style>

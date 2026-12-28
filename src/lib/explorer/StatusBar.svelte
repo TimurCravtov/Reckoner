@@ -35,7 +35,7 @@
 </script>
 
 <footer>
-  <span>{view.loading ? 'Loading…' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
+  <span>{view.loading ? (view.finding ? `Searching… ${count} found` : 'Loading…') : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
   {#if chosen.length}
     <span class="line"></span>
     <span title={total?.skipped ? `At least: ${total.skipped} folders inside could not be read` : undefined}>{chosen.length} {chosen.length === 1 ? 'item' : 'items'} selected · {details}</span>

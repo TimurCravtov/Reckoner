@@ -18,7 +18,7 @@ pub struct Entry {
     pub modified: Option<u64>,
 }
 
-fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
+pub fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -32,7 +32,7 @@ fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
     name.starts_with('.')
 }
 
-fn entry(found: fs::DirEntry) -> Entry {
+pub fn entry(found: &fs::DirEntry) -> Entry {
     let name = found.file_name().to_string_lossy().into_owned();
     let path = found.path();
     // Follows links, so a link to a folder opens as a folder. A broken link still shows up.
@@ -53,7 +53,7 @@ fn entry(found: fs::DirEntry) -> Entry {
 /// A folder's contents: folders first, then by name.
 fn list(dir: &Path) -> Result<Vec<Entry>, String> {
     let found = fs::read_dir(dir).map_err(|e| format!("Cannot open this folder: {e}"))?;
-    let mut entries: Vec<Entry> = found.filter_map(Result::ok).map(entry).collect();
+    let mut entries: Vec<Entry> = found.filter_map(Result::ok).map(|e| entry(&e)).collect();
     entries.sort_by_cached_key(|e| (!e.is_dir, e.name.to_lowercase()));
     Ok(entries)
 }

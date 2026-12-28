@@ -7,6 +7,7 @@ import { crossfade } from '../ui/motion'
 import { explorer } from './explorer.svelte'
 import { compress, extract, extractChosen, isZip } from './jobs.svelte'
 import { isPage } from './places'
+import { parent } from './paths'
 import { freeName, type SortKey } from './sort'
 import type { View } from './view.svelte'
 import { zoomed } from './zoom'
@@ -127,8 +128,15 @@ const zipMenu = (view: View): Items =>
         { label: 'Compress to ZIP', action: () => compress(view.chosen) },
       ]
 
+/** Goes to the folder something is in, with it selected. */
+async function locate(view: View, entry: Entry) {
+  await view.go(parent(entry.path) ?? entry.path)
+  view.selected = entry.path
+}
+
 export const entryMenu = (view: View, entry: Entry): Items => [
   { label: 'Open', hint: 'Enter', action: () => explorer.active?.open(entry) },
+  ...(view.finding ? [{ label: 'Show in its folder', action: () => locate(view, entry) }] : []),
   { label: 'Open in new tab', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openTab(entry.path) },
   { label: 'Open in split view', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openBeside(entry.path) },
   'line',

@@ -18,6 +18,7 @@
   import { isZip } from './jobs.svelte'
   import { date, size, typeName } from './format'
   import EntryIcon from './EntryIcon.svelte'
+  import { parent } from './paths'
   import NameInput from './NameInput.svelte'
   import type { View } from './view.svelte'
   import { textSize } from './zoom'
@@ -154,7 +155,7 @@
           role="row"
           tabindex="-1"
           aria-selected={view.picked.has(entry.path)}
-          title={view.layout === 'grid' ? entry.name : undefined}
+          title={view.finding ? entry.path : view.layout === 'grid' ? entry.name : undefined}
           {@attach follow(view.selected === entry.path)}
           onclick={(e) => click(entry, e)}
           ondblclick={() => (preview.cancel(), view.open(entry))}
@@ -173,6 +174,7 @@
                 <div class="cell name" role="gridcell">
                   <EntryIcon {entry} size={18 * scale} />
                   {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
+                  {#if view.finding}<span class="where">{parent(entry.path)}</span>{/if}
                 </div>
               {:else}
                 <div class={['cell', column]} role="gridcell">{cell(entry, column)}</div>
@@ -313,6 +315,13 @@
   .cell.name > span:not(:global(.icon)) {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Where something found is. It gives way to the name. */
+  .cell.name > .where {
+    flex: 1 1000 auto;
+    color: var(--muted);
+    font-size: 0.92em;
+    white-space: nowrap;
   }
   .grid .rows {
     display: grid;
