@@ -26,6 +26,22 @@
   let width = $state(0)
   const crowded = $derived(tabs.length * NARROWEST > width)
 
+  // The line fades out on a side that has more tabs to scroll to.
+  let line = $state<HTMLElement>()
+  let left = $state(false)
+  let right = $state(false)
+
+  function edges() {
+    if (!line) return
+    left = line.scrollLeft > 1
+    right = line.scrollLeft + line.clientWidth < line.scrollWidth - 1
+  }
+
+  $effect(() => {
+    void [width, tabs.length, shown]
+    edges()
+  })
+
   const inSight = (shows: boolean) => (node: HTMLElement) => {
     void width
     if (shows) node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -49,7 +65,7 @@
 </script>
 
 <div class={['strip', { corner }]} data-tauri-drag-region>
-  <div class="tabs" role="tablist" bind:clientWidth={width} onwheel={(e) => (e.currentTarget.scrollLeft += e.deltaY || e.deltaX)}>
+  <div class={['tabs', { left, right }]} role="tablist" bind:this={line} bind:clientWidth={width} onscroll={edges} onwheel={(e) => (e.currentTarget.scrollLeft += e.deltaY || e.deltaX)}>
     {#each tabs as tab (tab.id)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
@@ -95,6 +111,17 @@
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
+    /* The tab brought into sight stops short of the fade. */
+    scroll-padding-inline: 48px;
+    --left: #000;
+    --right: #000;
+    mask-image: linear-gradient(90deg, var(--left), #000 48px, #000 calc(100% - 48px), var(--right));
+  }
+  .tabs.left {
+    --left: transparent;
+  }
+  .tabs.right {
+    --right: transparent;
   }
   .tab {
     position: relative;
