@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import logo from './assets/logo.svg'
   import { places } from './lib/backend/files'
   import { actions, askDelete, confirmDelete, newFolder, startRename } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
@@ -11,6 +10,7 @@
   import { isAndroid } from './lib/platform/platform'
   import { settings } from './lib/settings/settings.svelte'
   import Dialog from './lib/ui/Dialog.svelte'
+  import Logo from './lib/ui/Logo.svelte'
   import Menu from './lib/ui/Menu.svelte'
   import Splitter from './lib/ui/Splitter.svelte'
   import WindowButtons from './lib/ui/WindowButtons.svelte'
@@ -119,7 +119,7 @@
 {:else}
   <div class="window">
     <aside style:width="{settings.navWidth}px">
-      <div class="brand" data-tauri-drag-region><img src={logo} alt="" /> Reckoner</div>
+      <div class="brand" data-tauri-drag-region><Logo /> Reckoner</div>
       <NavPane />
     </aside>
     <Splitter width={settings.navWidth} side="left" onresize={(width) => (settings.navWidth = width)} />
@@ -150,20 +150,6 @@
 
 <style>
   /* A narrow window keeps the sidebar as a line of icons. */
-  @media (max-width: 760px) {
-    aside {
-      width: 52px !important;
-    }
-    .brand {
-      font-size: 0;
-    }
-    .window > :global([role='separator']) {
-      display: none;
-    }
-    .window {
-      padding-left: 0;
-    }
-  }
   .window {
     display: flex;
     flex: 1;
@@ -182,12 +168,14 @@
     align-items: center;
     gap: 10px;
     height: 38px;
-    padding-left: 16px;
+    padding-left: 14px;
+    font-size: 14px;
     font-weight: 600;
   }
-  .brand img {
-    width: 18px;
-    height: 18px;
+  .brand > :global(svg) {
+    flex: none;
+    width: 26px;
+    color: var(--logo);
     pointer-events: none;
   }
   main {
@@ -203,5 +191,20 @@
     justify-items: center;
     padding: 24px;
     text-align: center;
+  }
+  @media (max-width: 760px) {
+    aside {
+      width: 52px !important;
+    }
+    .brand {
+      padding-left: 13px;
+      font-size: 0;
+    }
+    .window > :global([role='separator']) {
+      display: none;
+    }
+    .window {
+      padding-left: 0;
+    }
   }
 </style>

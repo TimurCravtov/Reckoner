@@ -12,6 +12,7 @@
   --selected: #cde8ff;
   --selected-line: #99d1ff;
   --accent: #005fb8;
+  --logo: #4f86bd;
   --on-accent: #ffffff;
   --danger: #c42b1c;
   --shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 4px 14px rgb(0 0 0 / 0.07);
@@ -32,6 +33,7 @@
   --selected: #374558;
   --selected-line: #4f6a8c;
   --accent: #60cdff;
+  --logo: #b8d0e9;
   --on-accent: #000000;
   --danger: #ff99a4;
   --shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 6px 18px rgb(0 0 0 / 0.35);
