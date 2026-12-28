@@ -9,13 +9,13 @@ use serde::Serialize;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    name: String,
-    path: String,
-    is_dir: bool,
-    hidden: bool,
-    size: u64,
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub hidden: bool,
+    pub size: u64,
     /// Milliseconds since 1970, if the system says.
-    modified: Option<u64>,
+    pub modified: Option<u64>,
 }
 
 fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
@@ -93,9 +93,19 @@ fn delete(path: &Path) -> Result<(), String> {
     if is_dir { fs::remove_dir(path) } else { fs::remove_file(path) }.map_err(|e| format!("Cannot delete: {e}"))
 }
 
+#[derive(Serialize)]
+pub struct Listing {
+    entries: Vec<Entry>,
+    /// The ZIP file this is inside of, where files can only be read.
+    zip: Option<PathBuf>,
+}
+
 #[tauri::command(async)]
-pub fn list_dir(path: String) -> Result<Vec<Entry>, String> {
-    list(Path::new(&path))
+pub fn list_dir(path: PathBuf) -> Result<Listing, String> {
+    Ok(match crate::zips::split(&path) {
+        Some((zip, inner)) => Listing { entries: crate::zips::list(&zip, &inner)?, zip: Some(zip) },
+        None => Listing { entries: list(&path)?, zip: None },
+    })
 }
 
 #[tauri::command(async)]
@@ -117,7 +127,7 @@ pub fn delete_entry(path: String) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn open_file(app: tauri::AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener().open_path(path, None::<&str>).map_err(|e| format!("Cannot open the file: {e}"))
+    app.opener().open_path(crate::zips::on_disk(path)?, None::<&str>).map_err(|e| format!("Cannot open the file: {e}"))
 }
 
 /// Links come from inside documents, so only those that open in a browser or a mail app are let through.

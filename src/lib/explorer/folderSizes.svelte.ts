@@ -1,6 +1,6 @@
 // How much room folders take. They are counted when something on screen wants to know, a few at a time.
 import { SvelteMap } from 'svelte/reactivity'
-import { folderSize, stopFolderSize, type FolderSize } from '../backend/files'
+import { folderSize, stopWork, workId, type FolderSize } from '../backend/files'
 import { size } from './format'
 
 const AT_ONCE = 2
@@ -12,7 +12,6 @@ class FolderSizes {
   #old = new Set<string>()
   #wanted = new Map<string, number>()
   #running = new Map<string, number>()
-  #ids = 0
 
   /** Asks for a folder's size. Call what it gives back when it is of no use any more. */
   want(path: string) {
@@ -25,7 +24,7 @@ class FolderSizes {
       // Not at once: it may be asked for again right away, as when the list is only sorted anew.
       setTimeout(() => {
         const id = this.#running.get(path)
-        if (id && !this.#wanted.has(path)) stopFolderSize(id)
+        if (id && !this.#wanted.has(path)) stopWork(id)
       })
     }
   }
@@ -50,7 +49,7 @@ class FolderSizes {
   }
 
   async #count(path: string) {
-    const id = ++this.#ids
+    const id = workId()
     this.#running.set(path, id)
     this.#old.delete(path)
     try {

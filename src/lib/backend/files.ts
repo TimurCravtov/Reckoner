@@ -1,5 +1,5 @@
 // The Rust commands (src-tauri/src), and the one thing Android does itself.
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { android } from '../platform/android'
 
 export interface Entry {
@@ -18,7 +18,32 @@ export interface Place {
   cloud: boolean
 }
 
-export const listDir = (path: string) => invoke<Entry[]>('list_dir', { path })
+export interface Listing {
+  entries: Entry[]
+  /** The ZIP file this folder is in, where files can only be read. */
+  zip: string | null
+}
+
+let works = 0
+/** A number for something that can be called off with `stopWork`. */
+export const workId = () => ++works
+export const stopWork = (id: number) => invoke<void>('stop_work', { id })
+
+const channel = (tell: (percent: number) => void) => {
+  const progress = new Channel<number>()
+  progress.onmessage = tell
+  return progress
+}
+
+/** Unpacks all of a ZIP, or what is picked in it, next to it. Gives back what it made, or null if it was called off. */
+export const extractZip = (id: number, zip: string, picked: string[], ownFolder: boolean, tell: (percent: number) => void) =>
+  invoke<string[] | null>('extract_zip', { id, zip, picked, ownFolder, progress: channel(tell) })
+export const compressFiles = (id: number, paths: string[], tell: (percent: number) => void) =>
+  invoke<string[] | null>('compress_files', { id, paths, progress: channel(tell) })
+/** Where the file can be read: a copy, if it is in a ZIP. */
+export const fileOnDisk = (path: string) => invoke<string>('file_on_disk', { path })
+
+export const listDir = (path: string) => invoke<Listing>('list_dir', { path })
 export const createFolder = (dir: string, name: string) => invoke<void>('create_folder', { dir, name })
 export const renameEntry = (path: string, name: string) => invoke<void>('rename_entry', { path, name })
 /** The app that opens files with this ending, and its icon as a PNG. */
@@ -35,7 +60,6 @@ export interface FolderSize {
 
 /** Null if it was called off, with the same number. */
 export const folderSize = (id: number, path: string) => invoke<FolderSize | null>('folder_size', { id, path })
-export const stopFolderSize = (id: number) => invoke<void>('stop_folder_size', { id })
 
 export interface Space {
   total: number

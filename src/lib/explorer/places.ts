@@ -28,7 +28,7 @@ export const grouped = (places: Place[]) => ({
 export const nameOf = (path: string) => (path === HOME ? 'Home' : path === PC ? PC : crumbs(path).at(-1)!.name)
 
 /** The icon of a tab. */
-export const iconOf = (path: string): Kind => (path === HOME ? 'home' : path === PC ? 'computer' : /^[A-Z]:\\?$/i.test(path) ? 'drive' : 'folder')
+export const iconOf = (path: string): Kind => (path === HOME ? 'home' : path === PC ? 'computer' : /^[A-Z]:\\?$/i.test(path) ? 'drive' : /\.zip$/i.test(path) ? 'archive' : 'folder')
 
 /** The person's own folder goes by its name, as "Home" is the main page. */
 export const labelOf = (place: Place) => (isDrive(place) ? `Drive (${place.name})` : place.name === 'Home' ? nameOf(place.path) : place.name)

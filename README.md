@@ -14,6 +14,7 @@ A small file explorer for computers and Android phones, built with Rust, [Tauri]
 - The size of a folder when it is selected, or of all of them with View > Folder sizes
 - Shortcuts to the usual folders and drives, and to Google Drive, OneDrive, Dropbox and iCloud Drive if their app is installed
 - Open a file in the app the system has for it, whose icon is on the corner of the file's (Windows)
+- ZIP files: open them like folders, extract all or some of them, and make new ones
 - Make a folder, rename, delete (to the recycle bin on a computer)
 - Hidden files on or off, light and dark
 

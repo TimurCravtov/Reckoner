@@ -15,6 +15,7 @@
   import type { Box } from './picking'
   import { explorer } from './explorer.svelte'
   import { folderSizes } from './folderSizes.svelte'
+  import { isZip } from './jobs.svelte'
   import { date, size, typeName } from './format'
   import EntryIcon from './EntryIcon.svelte'
   import NameInput from './NameInput.svelte'
@@ -74,7 +75,7 @@
     e.stopPropagation()
     // A right click on something selected is for all that is.
     if (!entry || !view.picked.has(entry.path)) view.selected = entry?.path ?? null
-    showMenu(e, !entry ? folderMenu(view) : view.chosen.length > 1 ? chosenMenu(view) : entryMenu(entry))
+    showMenu(e, !entry ? folderMenu(view) : view.chosen.length > 1 ? chosenMenu(view) : entryMenu(view, entry))
   }
 
   const drag = new BoxSelect()
@@ -159,7 +160,7 @@
           ondblclick={() => (preview.cancel(), view.open(entry))}
           animate:flip={slide}
           onmousedown={(e) => e.button === 1 && e.preventDefault()}
-          onauxclick={(e) => e.button === 1 && entry.isDir && explorer.openTab(entry.path)}
+          onauxclick={(e) => e.button === 1 && (entry.isDir || (isZip(entry) && !view.zip)) && explorer.openTab(entry.path)}
           oncontextmenu={(e) => menu(e, entry)}
         >
           {#if view.layout === 'grid'}

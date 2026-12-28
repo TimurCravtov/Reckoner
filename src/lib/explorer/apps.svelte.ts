@@ -9,8 +9,8 @@ export interface App {
   icon: string
 }
 
-/** These are apps themselves, so nothing opens them. */
-const PROGRAMS = ['exe', 'msi', 'lnk', 'com', 'bat', 'cmd']
+/** These are apps themselves, or open right here. */
+const NONE = ['zip', 'exe', 'msi', 'lnk', 'com', 'bat', 'cmd']
 
 class Apps {
   #known = new SvelteMap<string, App>()
@@ -22,7 +22,7 @@ class Apps {
 
   async want(name: string) {
     const end = ending(name)
-    if (!end || this.#asked.has(end) || PROGRAMS.includes(end)) return
+    if (!end || this.#asked.has(end) || NONE.includes(end)) return
     this.#asked.add(end)
     try {
       const app = await defaultApp(end)

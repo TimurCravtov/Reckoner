@@ -3,6 +3,7 @@
   import { convertFileSrc } from '@tauri-apps/api/core'
   import { cubicOut } from 'svelte/easing'
   import { fly } from 'svelte/transition'
+  import { fileOnDisk } from '../backend/files'
   import { explorer } from '../explorer/explorer.svelte'
   import { category, date, size, typeName } from '../explorer/format'
   import { settings } from '../settings/settings.svelte'
@@ -17,7 +18,19 @@
   const entry = $derived(explorer.active?.selection)
   const shown = $derived(entry && !entry.isDir ? shownAs(entry.name) : null)
   // With the time it was changed, or the old picture would be shown after an edit.
-  const src = $derived(entry && shown ? `${convertFileSrc(entry.path)}?${entry.modified ?? 0}` : '')
+  let src = $state('')
+  let failed = $state('')
+
+  $effect(() => {
+    src = failed = ''
+    if (!entry || !shown) return
+    const { path, modified } = entry
+    const show = (path: string) => (src = `${convertFileSrc(path)}?${modified ?? 0}`)
+    if (!explorer.active?.zip) return void show(path)
+    let gone = false
+    fileOnDisk(path).then((copy) => gone || show(copy), (e) => gone || (failed = String(e)))
+    return () => (gone = true)
+  })
 </script>
 
 <section aria-label="Preview" style:width="{settings.previewWidth}px" in:fly={{ x: 40, duration: time(220), easing: cubicOut }}>
@@ -29,7 +42,11 @@
       <button title="Close preview" aria-label="Close preview" onclick={() => preview.close()}><Icon name="close" size={16} /></button>
     </header>
     {#key src}
-      {#if entry && shown === 'image'}
+      {#if failed}
+        <div class="about"><p>{failed}</p></div>
+      {:else if shown && !src}
+        <div class="about"><p>Loading…</p></div>
+      {:else if entry && shown === 'image'}
         <ImageView {src} name={entry.name} />
       {:else if entry && shown === 'pdf'}
         <PdfView {src} />

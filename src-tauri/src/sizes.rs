@@ -1,23 +1,19 @@
 //! How much room a folder takes, with everything in it. A count can be long, so it can be called off.
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 
-/// The counts that are running, by the number the page gave them.
-#[derive(Default)]
-pub struct Counts(Mutex<HashMap<u32, Arc<AtomicBool>>>);
+use crate::stops::Stops;
 
 #[derive(Serialize, Default, Debug, PartialEq)]
 pub struct FolderSize {
-    bytes: u64,
-    files: u64,
+    pub bytes: u64,
+    pub files: u64,
     /// Folders that could not be read, so that the rest is "at least".
-    skipped: u64,
+    pub skipped: u64,
 }
 
 /// A file that is only in the cloud (OneDrive) has a size but takes no room here.
@@ -65,19 +61,12 @@ fn count(folder: PathBuf, stop: &AtomicBool) -> Option<FolderSize> {
 }
 
 #[tauri::command]
-pub async fn folder_size(counts: tauri::State<'_, Counts>, id: u32, path: String) -> Result<Option<FolderSize>, String> {
-    let stop = Arc::new(AtomicBool::new(false));
-    counts.0.lock().unwrap().insert(id, stop.clone());
-    let size = tauri::async_runtime::spawn_blocking(move || count(path.into(), &stop)).await;
-    counts.0.lock().unwrap().remove(&id);
-    size.map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn stop_folder_size(counts: tauri::State<'_, Counts>, id: u32) {
-    if let Some(stop) = counts.0.lock().unwrap().get(&id) {
-        stop.store(true, Ordering::Relaxed);
-    }
+pub async fn folder_size(stops: tauri::State<'_, Stops>, id: u32, path: PathBuf) -> Result<Option<FolderSize>, String> {
+    let size = move |stop: &AtomicBool| match crate::zips::split(&path) {
+        Some((zip, inner)) => crate::zips::size(&zip, &inner).map(Some),
+        None => Ok(count(path, stop)),
+    };
+    stops.run(id, size).await?
 }
 
 #[cfg(test)]

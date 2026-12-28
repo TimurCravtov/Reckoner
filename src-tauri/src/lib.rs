@@ -2,12 +2,18 @@ mod apps;
 mod files;
 mod places;
 mod sizes;
+mod stops;
+mod zips;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .manage(sizes::Counts::default())
+        .manage(stops::Stops::default())
+        .setup(|_| {
+            std::thread::spawn(zips::clean);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             apps::default_app,
             files::list_dir,
@@ -19,7 +25,10 @@ pub fn run() {
             places::places,
             places::drive_space,
             sizes::folder_size,
-            sizes::stop_folder_size,
+            stops::stop_work,
+            zips::file_on_disk,
+            zips::extract_zip,
+            zips::compress_files,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Reckoner");

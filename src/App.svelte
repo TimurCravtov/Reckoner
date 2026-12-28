@@ -12,6 +12,7 @@
   import Dialog from './lib/ui/Dialog.svelte'
   import PreviewPanel from './lib/preview/PreviewPanel.svelte'
   import { preview } from './lib/preview/preview.svelte'
+  import JobCards from './lib/explorer/JobCards.svelte'
   import Logo from './lib/ui/Logo.svelte'
   import Menu from './lib/ui/Menu.svelte'
   import Splitter from './lib/ui/Splitter.svelte'
@@ -143,6 +144,7 @@
 {/if}
 
 <TabGhost />
+<JobCards />
 
 {#if actions.menu}
   <Menu {...actions.menu} onclose={() => (actions.menu = null)} />

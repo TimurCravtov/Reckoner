@@ -5,6 +5,7 @@ import { settings } from '../settings/settings.svelte'
 import type { Items } from '../ui/Menu.svelte'
 import { crossfade } from '../ui/motion'
 import { explorer } from './explorer.svelte'
+import { compress, extract, extractChosen, isZip } from './jobs.svelte'
 import { isPage } from './places'
 import { freeName, type SortKey } from './sort'
 import type { View } from './view.svelte'
@@ -26,9 +27,15 @@ const select = (view: View, name: string) => {
   return entry
 }
 
+/** Nothing in a ZIP can be changed. Says so, if this is one. */
+function onlyReads(view = explorer.active) {
+  if (view?.zip) view.error = 'Files in a ZIP can only be opened or extracted.'
+  return !!view?.zip
+}
+
 export async function newFolder() {
   const view = explorer.active
-  if (!view || isPage(view.path)) return
+  if (!view || isPage(view.path) || onlyReads(view)) return
   const dir = view.path
   const name = freeName('New folder', view.entries.map((e) => e.name))
   if (!(await view.run(() => createFolder(dir, name)))) return
@@ -46,7 +53,7 @@ export async function rename(view: View, entry: Entry, name: string) {
 }
 
 export function askDelete(entries = explorer.active?.chosen) {
-  if (entries?.length) actions.deleting = entries
+  if (entries?.length && !onlyReads()) actions.deleting = entries
 }
 
 export async function confirmDelete() {
@@ -64,7 +71,7 @@ export async function confirmDelete() {
 }
 
 export function startRename(entry = explorer.active?.selection) {
-  if (entry && explorer.active) explorer.active.renaming = entry.path
+  if (entry && explorer.active && !onlyReads()) explorer.active.renaming = entry.path
 }
 
 const COLUMNS: [SortKey, string][] = [['name', 'Name'], ['modified', 'Date modified'], ['type', 'Type'], ['size', 'Size']]
@@ -103,26 +110,51 @@ export const viewMenu = (view: View): Items => [
   { label: 'Animations', checked: settings.animations, action: () => (settings.animations = !settings.animations) },
 ]
 
-export const entryMenu = (entry: Entry): Items => [
+/** What a ZIP can do. In one, everything but opening is taking things out. */
+const zipMenu = (view: View): Items =>
+  view.zip
+    ? [
+        { label: view.chosen.length > 1 ? `Extract ${view.chosen.length} items` : 'Extract', action: () => extractChosen(view) },
+        { label: 'Extract all', action: () => extract(view.zip!, true) },
+      ]
+    : [
+        ...(view.selection && isZip(view.selection)
+          ? [
+              { label: `Extract to "${view.selection.name.replace(/\.zip$/i, '')}"`, action: () => extract(view.selection!.path, true) },
+              { label: 'Extract here', action: () => extract(view.selection!.path, false) },
+            ]
+          : []),
+        { label: 'Compress to ZIP', action: () => compress(view.chosen) },
+      ]
+
+export const entryMenu = (view: View, entry: Entry): Items => [
   { label: 'Open', hint: 'Enter', action: () => explorer.active?.open(entry) },
-  { label: 'Open in new tab', disabled: !entry.isDir, action: () => explorer.openTab(entry.path) },
-  { label: 'Open in split view', disabled: !entry.isDir, action: () => explorer.openBeside(entry.path) },
+  { label: 'Open in new tab', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openTab(entry.path) },
+  { label: 'Open in split view', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openBeside(entry.path) },
   'line',
-  { label: 'Rename', hint: 'F2', action: () => startRename(entry) },
-  { label: 'Delete', hint: 'Del', action: () => askDelete([entry]) },
+  ...zipMenu(view),
+  ...(view.zip
+    ? []
+    : ([
+        'line',
+        { label: 'Rename', hint: 'F2', action: () => startRename(entry) },
+        { label: 'Delete', hint: 'Del', action: () => askDelete([entry]) },
+      ] satisfies Items)),
 ]
 
 const selectAll = (view: View): Items[number] => ({ label: 'Select all', hint: 'Ctrl+A', disabled: !view.shown.length, action: () => view.pickAll() })
 
 /** For several entries at once. */
 export const chosenMenu = (view: View): Items => [
-  { label: `Delete ${view.chosen.length} items`, hint: 'Del', action: () => askDelete() },
+  ...zipMenu(view),
+  'line',
+  { label: `Delete ${view.chosen.length} items`, hint: 'Del', disabled: !!view.zip, action: () => askDelete() },
   'line',
   selectAll(view),
 ]
 
 export const folderMenu = (view: View): Items => [
-  { label: 'New folder', hint: 'Ctrl+Shift+N', action: newFolder },
+  ...(view.zip ? [{ label: 'Extract all', action: () => extract(view.zip!, true) }] : [{ label: 'New folder', hint: 'Ctrl+Shift+N', action: newFolder }]),
   selectAll(view),
   { label: 'Refresh', hint: 'F5', action: () => explorer.refresh() },
   'line',

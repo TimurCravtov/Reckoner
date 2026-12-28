@@ -2,6 +2,7 @@
   import Icon from '../ui/Icon.svelte'
   import type { Items } from '../ui/Menu.svelte'
   import { askDelete, newFolder, showMenu, sortMenu, startRename, viewMenu } from './actions.svelte'
+  import { extract, extractChosen, isZip } from './jobs.svelte'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
@@ -13,12 +14,20 @@
 </script>
 
 <div class="bar" role="toolbar" aria-label="Commands">
-  <button title="New folder (Ctrl+Shift+N)" onclick={newFolder}>
-    <span class="accent"><Icon name="add" size={18} /></span> <span class="word">New folder</span>
-  </button>
-  <span class="line"></span>
-  <button title="Rename (F2)" aria-label="Rename" disabled={!view.selection} onclick={() => startRename()}><Icon name="rename" size={18} /></button>
-  <button title="Delete (Del)" aria-label="Delete" disabled={!view.chosen.length} onclick={() => askDelete()}><Icon name="delete" size={18} /></button>
+  {#if view.zip}
+    <button onclick={() => extract(view.zip!, true)}><span class="accent"><Icon name="extract" size={18} /></span> <span class="word">Extract all</span></button>
+    <button disabled={!view.chosen.length} onclick={() => extractChosen(view)}>Extract selected</button>
+  {:else}
+    <button title="New folder (Ctrl+Shift+N)" onclick={newFolder}>
+      <span class="accent"><Icon name="add" size={18} /></span> <span class="word">New folder</span>
+    </button>
+    <span class="line"></span>
+    <button title="Rename (F2)" aria-label="Rename" disabled={!view.selection} onclick={() => startRename()}><Icon name="rename" size={18} /></button>
+    <button title="Delete (Del)" aria-label="Delete" disabled={!view.chosen.length} onclick={() => askDelete()}><Icon name="delete" size={18} /></button>
+    {#if view.selection && isZip(view.selection)}
+      <button onclick={() => extract(view.selection!.path, true)}><span class="accent"><Icon name="extract" size={18} /></span> <span class="word">Extract</span></button>
+    {/if}
+  {/if}
   <span class="line"></span>
   <button onclick={(e) => drop(e, sortMenu(view))}><Icon name="sort" size={18} /> <span class="word">Sort</span> <Icon name="chevronDown" size={12} /></button>
   <button onclick={(e) => drop(e, viewMenu(view))}><Icon name="view" size={18} /> <span class="word">View</span> <Icon name="chevronDown" size={12} /></button>

@@ -18,6 +18,8 @@ export class View {
   #lead = $state<string | null>(null)
   /** Where a range made with Shift starts. */
   #anchor: string | null = null
+  /** The ZIP file the folder is in, if it is in one. */
+  zip = $state<string | null>(null)
   renaming = $state<string | null>(null)
   query = $state('')
   error = $state('')
@@ -135,7 +137,12 @@ export class View {
   }
 
   async open(entry: Entry) {
-    if (entry.isDir) return this.go(entry.path)
+    const zip = /\.zip$/i.test(entry.name)
+    if (entry.isDir || (zip && !this.zip)) return this.go(entry.path)
+    if (zip) {
+      this.error = 'Extract this ZIP first to look inside it.'
+      return
+    }
     await this.run(() => openFile(entry.path))
   }
 
@@ -164,14 +171,19 @@ export class View {
     }
     this.error = ''
     this.loading = !isPage(path)
-    if (isPage(path)) return
+    if (isPage(path)) {
+      this.zip = null
+      return
+    }
     try {
-      const entries = await listDir(path)
+      const { entries, zip } = await listDir(path)
       // A slow folder may answer after the next one was opened.
       if (request !== this.#request) return
       this.entries = entries
+      this.zip = zip
       if (!another) return
       this.arrivals++
+      if (zip) return
       settings.recent = [path, ...settings.recent.filter((p) => p !== path)].slice(0, 8)
     } catch (e) {
       if (request === this.#request) {
