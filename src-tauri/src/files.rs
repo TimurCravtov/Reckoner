@@ -120,9 +120,33 @@ pub fn open_file(app: tauri::AppHandle, path: String) -> Result<(), String> {
     app.opener().open_path(path, None::<&str>).map_err(|e| format!("Cannot open the file: {e}"))
 }
 
+/// Links come from inside documents, so only those that open in a browser or a mail app are let through.
+fn is_safe_link(url: &str) -> bool {
+    let url = url.to_ascii_lowercase();
+    ["https://", "http://", "mailto:"].iter().any(|start| url.starts_with(start))
+}
+
+#[tauri::command(async)]
+pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !is_safe_link(&url) {
+        return Err(format!("Not a web link: {url}"));
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| format!("Cannot open the link: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_in_a_document_cannot_start_a_program() {
+        assert!(is_safe_link("HTTPS://example.com"));
+        assert!(is_safe_link("mailto:a@example.com"));
+        for url in ["file:///C:/Windows/System32/calc.exe", "C:\\a.exe", "ms-settings:", "javascript:alert(1)", ""] {
+            assert!(!is_safe_link(url), "{url}");
+        }
+    }
 
     /// An empty folder of the test's own, removed when the test ends.
     struct Scratch(PathBuf);

@@ -14,7 +14,8 @@
       { "title": "Reckoner", "width": 1000, "height": 700, "minWidth": 480, "minHeight": 400, "decorations": false, "shadow": true, "dragDropEnabled": false }
     ],
     "security": {
-      "csp": "script-src 'self'; object-src 'none'"
+      "csp": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'",
+      "assetProtocol": { "enable": true, "scope": { "allow": ["**"], "requireLiteralLeadingDot": false } }
     }
   },
   "bundle": {

@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing'
   import type { Entry } from '../backend/files'
   import { isAndroid } from '../platform/platform'
+  import { preview } from '../preview/preview.svelte'
   import { settings, type Column } from '../settings/settings.svelte'
   import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -58,7 +59,10 @@
     e.stopPropagation()
     if (e.shiftKey) view.extend(entry.path)
     else if (e.ctrlKey) view.toggle(entry.path)
-    else view.selected = entry.path
+    else {
+      view.selected = entry.path
+      if (!isAndroid) preview.ask(entry)
+    }
     if (isAndroid) view.open(entry)
   }
 
@@ -149,7 +153,7 @@
           title={view.layout === 'grid' ? entry.name : undefined}
           {@attach follow(view.selected === entry.path)}
           onclick={(e) => click(entry, e)}
-          ondblclick={() => view.open(entry)}
+          ondblclick={() => (preview.cancel(), view.open(entry))}
           animate:flip={slide}
           onmousedown={(e) => e.button === 1 && e.preventDefault()}
           onauxclick={(e) => e.button === 1 && entry.isDir && explorer.openTab(entry.path)}

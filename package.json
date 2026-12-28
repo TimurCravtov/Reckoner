@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test scripts/format.test.mjs scripts/paths.test.mjs scripts/sort.test.mjs scripts/panes.test.mjs scripts/picking.test.mjs scripts/zoom.test.mjs",
+    "test": "node --test scripts/format.test.mjs scripts/paths.test.mjs scripts/sort.test.mjs scripts/panes.test.mjs scripts/picking.test.mjs scripts/zoom.test.mjs scripts/preview.test.mjs",
     "tauri": "tauri",
     "app": "tauri dev --config src-tauri/tauri.dev.conf.json"
   },
@@ -21,6 +21,7 @@
     "vite": "^8.4.1"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.13.0"
+    "@tauri-apps/api": "^2.13.0",
+    "pdfjs-dist": "^6.5.438"
   }
 }

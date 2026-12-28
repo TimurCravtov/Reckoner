@@ -14,7 +14,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 fs4 = "1.1"
 serde = { version = "1", features = ["derive"] }
-tauri = { version = "2", features = [] }
+# protocol-asset: the preview reads files through it.
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-opener = "2"
 
 # Computers delete to the recycle bin; phones have none (files.rs).

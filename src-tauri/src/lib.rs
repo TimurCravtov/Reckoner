@@ -13,6 +13,7 @@ pub fn run() {
             files::rename_entry,
             files::delete_entry,
             files::open_file,
+            files::open_link,
             places::places,
             places::drive_space,
             sizes::folder_size,

@@ -1,5 +1,6 @@
 // What can be done to files, shared by the command bar, the right-click menus and the keyboard.
 import { createFolder, deleteEntry, renameEntry, type Entry } from '../backend/files'
+import { preview } from '../preview/preview.svelte'
 import { settings } from '../settings/settings.svelte'
 import type { Items } from '../ui/Menu.svelte'
 import { crossfade } from '../ui/motion'
@@ -90,6 +91,14 @@ export const viewMenu = (view: View): Items => [
   'line',
   { label: 'Hidden items', checked: settings.showHidden, action: () => (settings.showHidden = !settings.showHidden) },
   { label: 'Folder sizes', checked: settings.folderSizes, action: () => (settings.folderSizes = !settings.folderSizes) },
+  {
+    label: 'Preview on click',
+    checked: settings.preview,
+    action: () => {
+      settings.preview = !settings.preview
+      if (!settings.preview) preview.close()
+    },
+  },
   { label: 'Dark mode', checked: settings.theme === 'dark', action: () => crossfade(() => (settings.theme = settings.theme === 'dark' ? 'light' : 'dark')) },
   { label: 'Animations', checked: settings.animations, action: () => (settings.animations = !settings.animations) },
 ]

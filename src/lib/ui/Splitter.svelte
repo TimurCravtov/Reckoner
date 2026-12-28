@@ -4,10 +4,12 @@
     width: number
     /** Which side of the edge the pane is on. */
     side: 'left' | 'right'
+    /** How wide the pane may get. */
+    most?: number
     onresize: (width: number) => void
   }
 
-  let { width, side, onresize }: Props = $props()
+  let { width, side, most = 420, onresize }: Props = $props()
 
   function start(e: PointerEvent) {
     const node = e.currentTarget as HTMLElement
@@ -16,7 +18,7 @@
     node.setPointerCapture(e.pointerId)
     node.onpointermove = (move) => {
       const by = (move.clientX - from) * (side === 'left' ? 1 : -1)
-      onresize(Math.min(420, Math.max(150, at + by)))
+      onresize(Math.min(most, Math.max(150, at + by)))
     }
     node.onlostpointercapture = () => (node.onpointermove = null)
   }

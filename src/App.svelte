@@ -10,6 +10,8 @@
   import { isAndroid } from './lib/platform/platform'
   import { settings } from './lib/settings/settings.svelte'
   import Dialog from './lib/ui/Dialog.svelte'
+  import PreviewPanel from './lib/preview/PreviewPanel.svelte'
+  import { preview } from './lib/preview/preview.svelte'
   import Logo from './lib/ui/Logo.svelte'
   import Menu from './lib/ui/Menu.svelte'
   import Splitter from './lib/ui/Splitter.svelte'
@@ -130,9 +132,13 @@
     <main>
       {#if failed}<p class="center" role="alert">{failed}</p>{/if}
       {#each explorer.panes as { key, ...pane }, i (key)}
-        <Pane index={i} {...pane} split={explorer.panes.length > 1} corner={i === explorer.panes.length - 1} />
+        <Pane index={i} {...pane} split={explorer.panes.length > 1} corner={i === explorer.panes.length - 1 && !preview.open} />
       {/each}
     </main>
+    {#if preview.open}
+      <Splitter width={settings.previewWidth} side="right" most={1000} onresize={(width) => (settings.previewWidth = Math.max(260, width))} />
+      <PreviewPanel />
+    {/if}
   </div>
 {/if}
 

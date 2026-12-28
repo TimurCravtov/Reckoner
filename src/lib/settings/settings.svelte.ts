@@ -15,6 +15,9 @@ const defaults = {
   ascending: true,
   columns: ['name', 'modified', 'type', 'size'] as Column[],
   navWidth: 200,
+  /** Whether a click on a picture or a PDF shows it on the right. */
+  preview: true,
+  previewWidth: 380,
   /** The folders opened last, the newest first. */
   recent: [] as string[],
 }

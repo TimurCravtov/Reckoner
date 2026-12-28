@@ -10,6 +10,7 @@
     chevronUp: 'M7 14l5-5 5 5',
     check: 'M5 12.5l4.5 4.5L19 7.5',
     plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
     add: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v8M8 12h8',
     rename: 'M4 7h9M4 17h9M4 7v10M17 4v16M14.5 4h5M14.5 20h5',
     delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
