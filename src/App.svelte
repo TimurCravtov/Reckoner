@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { places } from './lib/backend/files'
-  import { actions, askDelete, confirmDelete, newFolder, startRename } from './lib/explorer/actions.svelte'
+  import { actions, askDelete, confirmDelete, newFolder, startRename, zoom } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
   import Pane from './lib/explorer/Pane.svelte'
@@ -74,6 +74,10 @@
         w: () => explorer.closeTab(view.id),
         Tab: () => explorer.step(e.shiftKey ? -1 : 1),
         a: () => view.pickAll(),
+        '+': () => zoom(view, 1),
+        '=': () => zoom(view, 1),
+        '-': () => zoom(view, -1),
+        0: () => zoom(view, 0),
         l: address,
         f: search,
         r: () => explorer.refresh(),

@@ -10,6 +10,7 @@ const defaults = {
   /** Count every folder in the list, not only the one selected. */
   folderSizes: false,
   view: 'details' as 'details' | 'grid',
+  zoom: { details: 1, grid: 1 },
   sortKey: 'name' as SortKey,
   ascending: true,
   columns: ['name', 'modified', 'type', 'size'] as Column[],

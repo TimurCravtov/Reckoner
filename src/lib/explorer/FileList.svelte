@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick, untrack } from 'svelte'
   import { flip } from 'svelte/animate'
   import { cubicOut } from 'svelte/easing'
   import type { Entry } from '../backend/files'
@@ -8,7 +9,7 @@
   import Icon from '../ui/Icon.svelte'
   import { time } from '../ui/motion'
   import { moved, reorder } from '../ui/reorder'
-  import { chosenMenu, entryMenu, folderMenu, showMenu } from './actions.svelte'
+  import { chosenMenu, entryMenu, folderMenu, showMenu, zoom } from './actions.svelte'
   import { BoxSelect } from './boxSelect.svelte'
   import type { Box } from './picking'
   import { explorer } from './explorer.svelte'
@@ -16,23 +17,27 @@
   import { category, date, size, typeName } from './format'
   import NameInput from './NameInput.svelte'
   import type { View } from './view.svelte'
+  import { textSize } from './zoom'
 
   let { view }: { view: View } = $props()
 
   const LABELS: Record<Column, string> = { name: 'Name', modified: 'Date modified', type: 'Type', size: 'Size' }
-  const WIDTHS: Record<Column, string> = { name: 'minmax(140px, 1fr)', modified: 'minmax(70px, 140px)', type: 'minmax(60px, 130px)', size: 'minmax(56px, 90px)' }
+  const WIDTHS: Record<Column, [number, number]> = { name: [140, 0], modified: [70, 140], type: [60, 130], size: [56, 90] }
 
   /** Below these widths of the list a column gives its room to the names. */
   const NEEDS: Record<Column, number> = { name: 0, modified: 400, type: 540, size: 300 }
   let width = $state(Infinity)
-  const columns = $derived(settings.columns.filter((c) => width >= NEEDS[c]))
+  const scale = $derived(settings.zoom[view.layout])
+  /** Columns widen with their text, but do not get narrower than usual. */
+  const wider = $derived(Math.max(1, scale))
+  const columns = $derived(settings.columns.filter((c) => width >= NEEDS[c] * wider))
 
   /** Entries slide to their new places, unless there are so many that it would stutter. */
   const slide = $derived({ duration: view.shown.length > 300 ? 0 : time(200), easing: cubicOut })
 
   const swap = (from: number, to: number) => (settings.columns = moved(settings.columns, from, to))
 
-  const template = $derived(columns.map((c) => WIDTHS[c]).join(' '))
+  const template = $derived(columns.map((c) => `minmax(${WIDTHS[c][0] * wider}px, ${WIDTHS[c][1] ? `${WIDTHS[c][1] * wider}px` : '1fr'})`).join(' '))
 
   function cell(entry: Entry, column: Column) {
     if (column === 'modified') return date(entry.modified)
@@ -67,6 +72,36 @@
 
   const drag = new BoxSelect()
 
+  let list: HTMLElement
+  let turned = 0
+  let pointer: { x: number; y: number } | null = null
+
+  // Ctrl + wheel. A touchpad sends many small turns for one pinch, a wheel one big one.
+  function wheel(e: WheelEvent) {
+    if (!e.ctrlKey) return
+    e.preventDefault()
+    if (drag.box) return
+    if (Math.sign(e.deltaY) !== Math.sign(turned)) turned = 0
+    turned += e.deltaMode ? e.deltaY * 40 : e.deltaY
+    if (Math.abs(turned) < 50) return
+    pointer = { x: e.clientX, y: e.clientY }
+    zoom(view, turned < 0 ? 1 : -1)
+    turned = 0
+  }
+
+  // What is under the pointer, or else at the top, stays at its height while everything grows or shrinks.
+  $effect.pre(() => {
+    void scale
+    if (!untrack(() => list)) return
+    const under = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('.rows > [role=row]')
+    pointer = null
+    const { top } = list.getBoundingClientRect()
+    const row = under ?? [...list.querySelectorAll<HTMLElement>('.rows > [role=row]')].find((r) => r.getBoundingClientRect().bottom > top)
+    if (!row || (!under && !list.scrollTop)) return
+    const was = row.getBoundingClientRect().top
+    tick().then(() => row.isConnected && (list.scrollTop += row.getBoundingClientRect().top - was))
+  })
+
   // Keeps the entry picked with the keyboard in sight.
   function follow(selected: boolean) {
     return (node: HTMLElement) => {
@@ -80,7 +115,8 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events (the keys are handled for the whole window, in App.svelte) -->
-<div class={['list', view.layout]} role="grid" tabindex="-1" aria-multiselectable="true" bind:clientWidth={width} style:--columns={template}
+<div class={['list', view.layout]} role="grid" tabindex="-1" aria-multiselectable="true" bind:this={list} bind:clientWidth={width} style:--columns={template} style:--zoom={scale} style:--text-size="{textSize(view.layout, scale)}px"
+  onwheel={wheel}
   onpointerdown={(e) => drag.start(e, e.currentTarget, view)}
   onclick={(e) => e.ctrlKey || e.shiftKey || (view.selected = null)}
   oncontextmenu={(e) => menu(e)}
@@ -120,14 +156,14 @@
           oncontextmenu={(e) => menu(e, entry)}
         >
           {#if view.layout === 'grid'}
-            <FileIcon kind={kind(entry)} size={52} />
+            <FileIcon kind={kind(entry)} size={52 * scale} />
             {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span class="name">{entry.name}</span>{/if}
             {#if settings.folderSizes}<span class="note">{cell(entry, 'size')}</span>{/if}
           {:else}
             {#each columns as column (column)}
               {#if column === 'name'}
                 <div class="cell name" role="gridcell">
-                  <FileIcon kind={kind(entry)} size={18} />
+                  <FileIcon kind={kind(entry)} size={18 * scale} />
                   {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
                 </div>
               {:else}
@@ -228,13 +264,14 @@
     padding: 4px 0;
   }
   .row {
+    font-size: var(--text-size);
     border: 1px solid transparent;
     border-radius: 6px;
     outline: none;
     transition: background 120ms ease, border-color 120ms ease;
   }
   .details .row {
-    height: 30px;
+    height: calc(30px * var(--zoom));
     margin: 0 4px;
     padding: 0 3px;
     align-items: center;
@@ -275,7 +312,7 @@
   .grid .rows {
     display: grid;
     /* Of one width, so that they keep still while the window or a pane is resized. */
-    grid-template-columns: repeat(auto-fill, 112px);
+    grid-template-columns: repeat(auto-fill, calc(60px + 52px * var(--zoom)));
     gap: 6px;
     padding: 10px;
   }
@@ -298,7 +335,7 @@
   }
   .note {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 0.92em;
   }
   .grid .name {
     display: -webkit-box;

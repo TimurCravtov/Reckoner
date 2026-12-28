@@ -7,6 +7,7 @@ import { explorer } from './explorer.svelte'
 import { isPage } from './places'
 import { freeName, type SortKey } from './sort'
 import type { View } from './view.svelte'
+import { zoomed } from './zoom'
 
 export const actions = $state({
   /** The entries a delete is being confirmed for. */
@@ -74,9 +75,18 @@ export const sortMenu = (view: View): Items => [
   { label: 'Descending', checked: !view.ascending, action: () => view.sort(view.sortKey, false) },
 ]
 
+/** Bigger (1), smaller (-1), or as it was (0). */
+export function zoom(view: View, way: 1 | -1 | 0) {
+  settings.zoom[view.layout] = way ? zoomed(view.layout, settings.zoom[view.layout], way) : 1
+}
+
 export const viewMenu = (view: View): Items => [
   { label: 'Details', checked: view.layout === 'details', action: () => view.show('details') },
   { label: 'Large icons', checked: view.layout === 'grid', action: () => view.show('grid') },
+  'line',
+  { label: 'Zoom in', hint: 'Ctrl++', action: () => zoom(view, 1) },
+  { label: 'Zoom out', hint: 'Ctrl+-', action: () => zoom(view, -1) },
+  { label: 'Normal size', hint: 'Ctrl+0', action: () => zoom(view, 0) },
   'line',
   { label: 'Hidden items', checked: settings.showHidden, action: () => (settings.showHidden = !settings.showHidden) },
   { label: 'Folder sizes', checked: settings.folderSizes, action: () => (settings.folderSizes = !settings.folderSizes) },
