@@ -56,6 +56,8 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 - **Cloud shortcuts:** Google Drive, OneDrive, Dropbox and iCloud Drive get their own place in the sidebar and on Home
   automatically if their app is installed.
 - **Task manager:** see CPU, memory and disk use of every running program, and end a task when needed.
+- **Island (Windows):** a small pill at the top of the screen with the time, or the music that plays in any app. Click it
+  to play, pause, skip or seek, and to start your favorite apps. It hides during full-screen films and games.
 - **Always ready (Windows):** `Win + Alt + E` opens Reckoner from anywhere. Closing the window leaves it in the tray so
   the shortcut keeps working without keeping the window in memory; right-click the tray icon to turn the shortcut off,
   start with Windows, or quit.
@@ -108,6 +110,7 @@ For the phone, see [`docs/android.md`](docs/android.md).
 | `src/lib/backend` | The calls into Rust |
 | `src/lib/explorer` | The toolbar, sidebar, tabs, file list, jobs and navigation |
 | `src/lib/preview` | The picture and PDF preview panel |
+| `src/lib/isle` | The island at the top of the screen |
 | `src/lib/tasks` | The task manager |
 | `src/lib/platform` | What differs on a phone |
 | `src/lib/settings`, `src/lib/ui` | Theme and options; shared pieces |

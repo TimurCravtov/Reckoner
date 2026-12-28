@@ -42,9 +42,16 @@ pub fn show(app: &AppHandle) {
     });
 }
 
-/// This file is there if the shortcut was turned off.
-fn off_file(app: &AppHandle) -> Option<PathBuf> {
-    Some(app.path().app_config_dir().ok()?.join("shortcut-off"))
+const KEY: &str = "shortcut";
+const ISLE: &str = "island";
+
+/// This file is there if the shortcut or the island was turned off.
+fn off_file(app: &AppHandle, what: &str) -> Option<PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join(format!("{what}-off")))
+}
+
+fn wanted(app: &AppHandle, what: &str) -> bool {
+    !off_file(app, what).is_some_and(|file| file.exists())
 }
 
 /// Whether to stay when the last window closes.
@@ -61,31 +68,55 @@ fn turn(app: &AppHandle, on: bool) {
     }
 }
 
-fn remember(app: &AppHandle, on: bool) {
-    let Some(file) = off_file(app) else { return };
+/// The line about the island in the tray's menu.
+struct IsleTick(CheckMenuItem<Wry>);
+
+/// Shows the island or takes it away, and keeps it so.
+pub fn turn_isle(app: &AppHandle, on: bool) {
+    remember(app, ISLE, on);
+    let app = app.clone();
+    // As in `show`.
+    std::thread::spawn(move || {
+        if !on {
+            crate::isle::close(&app);
+        } else if let Err(e) = crate::isle::open(&app) {
+            eprintln!("Cannot show the island: {e}");
+        }
+        let _ = app.state::<IsleTick>().0.set_checked(on);
+    });
+}
+
+fn remember(app: &AppHandle, what: &str, on: bool) {
+    let Some(file) = off_file(app, what) else { return };
     let _ = if on { fs::remove_file(file) } else { file.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(file, "")) };
 }
 
 pub fn set_up(app: &AppHandle) -> tauri::Result<()> {
-    if !off_file(app).is_some_and(|file| file.exists()) {
+    if wanted(app, KEY) {
         turn(app, true);
+    }
+    if wanted(app, ISLE) {
+        crate::isle::open(app)?;
     }
     let open = MenuItem::with_id(app, "open", "Open Reckoner", true, None::<&str>)?;
     let key = CheckMenuItem::with_id(app, "key", "Open with Win + Alt + E", true, stays(app), None::<&str>)?;
+    let isle = CheckMenuItem::with_id(app, "isle", "Island at the top", true, wanted(app, ISLE), None::<&str>)?;
+    app.manage(IsleTick(isle.clone()));
     // The dev app is nothing without its dev server, so it cannot start by itself.
     let starts = CheckMenuItem::with_id(app, "start", "Start with Windows", !cfg!(debug_assertions), app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &key, &starts, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &isle, &key, &starts, &quit])?;
     let mut tray = TrayIconBuilder::new().tooltip("Reckoner").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
     tray.on_menu_event(move |app, event| match event.id().as_ref() {
         "open" => show(app),
+        "isle" => turn_isle(app, !wanted(app, ISLE)),
         "key" => {
             let on = !stays(app);
             turn(app, on);
-            remember(app, on);
+            remember(app, KEY, on);
             let _ = key.set_checked(stays(app));
         }
         "start" => {
