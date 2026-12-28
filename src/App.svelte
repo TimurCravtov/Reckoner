@@ -1,33 +1,33 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import logo from './assets/logo.svg'
   import { places as loadPlaces, type Place } from './lib/backend/files'
   import { actions, askDelete, confirmDelete, newFolder, startRename } from './lib/explorer/actions.svelte'
-  import CommandBar from './lib/explorer/CommandBar.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
-  import FileList from './lib/explorer/FileList.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
-  import NavRow from './lib/explorer/NavRow.svelte'
+  import Pane from './lib/explorer/Pane.svelte'
   import { parent } from './lib/explorer/paths'
-  import StatusBar from './lib/explorer/StatusBar.svelte'
-  import TitleBar from './lib/explorer/TitleBar.svelte'
   import { android } from './lib/platform/android'
   import { isAndroid } from './lib/platform/platform'
   import { settings } from './lib/settings/settings.svelte'
   import Dialog from './lib/ui/Dialog.svelte'
   import Menu from './lib/ui/Menu.svelte'
   import Splitter from './lib/ui/Splitter.svelte'
+  import WindowButtons from './lib/ui/WindowButtons.svelte'
 
   let places = $state<Place[]>([])
   let access = $state(android?.hasAccess() ?? true)
-  let navRow = $state<NavRow>()
-
-  const home = $derived(places[0]?.path ?? '')
+  let failed = $state('')
 
   async function start() {
-    await explorer.run(async () => {
+    try {
       places = await loadPlaces()
-      if (places[0]) await explorer.openTab(places[0].path)
-    })
+      if (!places[0]) return
+      explorer.home = places[0].path
+      explorer.openTab()
+    } catch (e) {
+      failed = String(e)
+    }
   }
 
   onMount(() => {
@@ -40,50 +40,51 @@
     if (!access && android?.hasAccess()) {
       access = true
       start()
-    } else if (access && explorer.path && !explorer.renaming) explorer.refresh()
+    } else if (access && !explorer.panes.some((pane) => pane.view.renaming)) explorer.refresh()
   }
 
   /** Moves the selection; in the grid, up and down go a whole line. */
   function step(key: string) {
-    const list = explorer.shown
-    const tiles = [...document.querySelectorAll<HTMLElement>('.rows > [role=row]')]
-    const line = settings.view === 'grid' ? tiles.filter((t) => t.offsetTop === tiles[0]?.offsetTop).length : 1
-    const at = list.findIndex((e) => e.path === explorer.selected)
+    const view = explorer.active
+    if (!view) return
+    const list = view.shown
+    const tiles = [...document.querySelectorAll<HTMLElement>('.pane.active .rows > [role=row]')]
+    const line = view.layout === 'grid' ? tiles.filter((t) => t.offsetTop === tiles[0]?.offsetTop).length : 1
+    const at = list.findIndex((e) => e.path === view.selected)
     const by: Record<string, number> = { ArrowUp: -line, ArrowDown: line, ArrowLeft: -1, ArrowRight: 1, Home: -list.length, End: list.length }
     const next = at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + by[key]!))
-    explorer.selected = list[next]?.path ?? null
+    view.selected = list[next]?.path ?? null
   }
 
   function shortcut(e: KeyboardEvent): (() => unknown) | undefined {
-    const tab = () => {
-      const at = explorer.tabs.findIndex((t) => t.id === explorer.current)
-      const by = e.shiftKey ? explorer.tabs.length - 1 : 1
-      return explorer.switchTab(explorer.tabs[(at + by) % explorer.tabs.length]!.id)
-    }
+    const view = explorer.active
+    if (!view) return
+    const address = () => (view.typed = view.path)
+    const search = () => document.querySelector<HTMLInputElement>('.pane.active .search input')?.focus()
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
     if (e.altKey) {
-      const up = () => parent(explorer.path) && explorer.go(parent(explorer.path)!)
-      return { ArrowLeft: () => explorer.back(), ArrowRight: () => explorer.forward(), ArrowUp: up, d: () => navRow?.editAddress() }[key]
+      const up = () => parent(view.path) && view.go(parent(view.path)!)
+      return { ArrowLeft: () => view.back(), ArrowRight: () => view.forward(), ArrowUp: up, d: address }[key]
     }
     if (e.ctrlKey && e.shiftKey && key === 'n') return newFolder
     if (e.ctrlKey) {
       return {
-        t: () => explorer.openTab(home),
-        w: () => explorer.closeTab(explorer.current),
-        Tab: tab,
-        l: () => navRow?.editAddress(),
-        f: () => navRow?.focusSearch(),
+        t: () => explorer.openTab(),
+        w: () => explorer.closeTab(view.id),
+        Tab: () => explorer.step(e.shiftKey ? -1 : 1),
+        l: address,
+        f: search,
         r: () => explorer.refresh(),
       }[key]
     }
     if (key === 'F5') return () => explorer.refresh()
-    if (key === 'F3') return () => navRow?.focusSearch()
+    if (key === 'F3') return search
     if (key === 'F2') return () => startRename()
     if (key === 'Delete') return () => askDelete()
-    if (key === 'Backspace') return () => explorer.back()
-    if (key === 'Escape') return () => (explorer.selected = null)
+    if (key === 'Backspace') return () => view.back()
+    if (key === 'Escape') return () => (view.selected = null)
     // A button that has the focus is pressed by Enter itself.
-    if (key === 'Enter' && !(e.target instanceof HTMLButtonElement)) return () => explorer.selection && explorer.open(explorer.selection)
+    if (key === 'Enter' && !(e.target instanceof HTMLButtonElement)) return () => view.selection && view.open(view.selection)
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return () => step(key)
   }
 
@@ -97,15 +98,15 @@
 
   // The side buttons of a mouse.
   function mouse(e: MouseEvent) {
-    if (e.button === 3) explorer.back()
-    if (e.button === 4) explorer.forward()
+    if (e.button === 3) explorer.active?.back()
+    if (e.button === 4) explorer.active?.forward()
   }
 </script>
 
 <svelte:window onkeydown={keydown} onmouseup={mouse} oncontextmenu={(e) => e.target instanceof HTMLInputElement || e.preventDefault()} />
 <svelte:document onvisibilitychange={returned} />
 
-{#if !isAndroid}<TitleBar {home} />{/if}
+{#if !isAndroid}<WindowButtons />{/if}
 
 {#if !access}
   <main class="center">
@@ -114,17 +115,19 @@
     <button onclick={() => android?.askAccess()}>Allow access</button>
   </main>
 {:else}
-  <NavRow bind:this={navRow} />
-  <CommandBar />
-  <div class="body">
-    <div class="nav" style:width="{settings.navWidth}px"><NavPane {places} /></div>
+  <div class="window">
+    <aside style:width="{settings.navWidth}px">
+      <div class="brand" data-tauri-drag-region><img src={logo} alt="" /> Reckoner</div>
+      <NavPane {places} />
+    </aside>
     <Splitter width={settings.navWidth} side="left" onresize={(width) => (settings.navWidth = width)} />
-    <main class="card">
-      {#if explorer.error}<p class="error" role="alert">{explorer.error}</p>{/if}
-      <FileList />
+    <main>
+      {#if failed}<p class="center" role="alert">{failed}</p>{/if}
+      {#each explorer.panes as pane, i}
+        <Pane {...pane} split={explorer.panes.length > 1} corner={i === explorer.panes.length - 1} />
+      {/each}
     </main>
   </div>
-  <StatusBar />
 {/if}
 
 {#if actions.menu}
@@ -142,26 +145,37 @@
 {/if}
 
 <style>
-  .body {
+  .window {
     display: flex;
     flex: 1;
     min-height: 0;
-    padding: 8px 8px 0 0;
+    padding: 0 8px 8px 0;
   }
-  .nav {
+  aside {
+    display: flex;
     flex: none;
+    flex-direction: column;
     min-height: 0;
   }
-  .card {
+  .brand {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding-left: 16px;
+    font-weight: 600;
+  }
+  .brand img {
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+  }
+  main {
     display: flex;
     flex: 1;
-    flex-direction: column;
+    gap: 8px;
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--bg);
-    box-shadow: var(--shadow);
   }
   .center {
     display: grid;
@@ -170,12 +184,5 @@
     justify-items: center;
     padding: 24px;
     text-align: center;
-  }
-  .error {
-    flex: none;
-    margin: 0;
-    padding: 8px 14px;
-    border-bottom: 1px solid var(--line);
-    color: var(--danger);
   }
 </style>

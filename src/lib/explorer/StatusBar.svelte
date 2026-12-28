@@ -1,22 +1,23 @@
 <script lang="ts">
-  import { settings } from '../settings/settings.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { explorer } from './explorer.svelte'
   import { size } from './format'
+  import type { View } from './view.svelte'
 
-  const count = $derived(explorer.shown.length)
-  const selected = $derived(explorer.selection)
+  let { view }: { view: View } = $props()
+
+  const count = $derived(view.shown.length)
+  const selected = $derived(view.selection)
 </script>
 
 <footer>
-  <span>{explorer.loading ? 'Loading…' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
+  <span>{view.loading ? 'Loading…' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
   {#if selected}
     <span class="line"></span>
     <span>1 item selected{selected.isDir ? '' : ` · ${size(selected.size)}`}</span>
   {/if}
   <span class="space"></span>
-  <button title="Details" aria-label="Details view" aria-pressed={settings.view === 'details'} onclick={() => (settings.view = 'details')}><Icon name="view" size={14} /></button>
-  <button title="Large icons" aria-label="Large icons view" aria-pressed={settings.view === 'grid'} onclick={() => (settings.view = 'grid')}><Icon name="grid" size={14} /></button>
+  <button title="Details" aria-label="Details view" aria-pressed={view.layout === 'details'} onclick={() => view.show('details')}><Icon name="view" size={14} /></button>
+  <button title="Large icons" aria-label="Large icons view" aria-pressed={view.layout === 'grid'} onclick={() => view.show('grid')}><Icon name="grid" size={14} /></button>
 </footer>
 
 <style>
@@ -27,6 +28,8 @@
     gap: 10px;
     height: 26px;
     padding: 0 8px 0 14px;
+    border-top: 1px solid var(--line);
+    white-space: nowrap;
     color: var(--muted);
   }
   .line {

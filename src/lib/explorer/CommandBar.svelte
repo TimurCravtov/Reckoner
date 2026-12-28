@@ -2,7 +2,9 @@
   import Icon from '../ui/Icon.svelte'
   import type { Items } from '../ui/Menu.svelte'
   import { askDelete, newFolder, showMenu, sortMenu, startRename, viewMenu } from './actions.svelte'
-  import { explorer } from './explorer.svelte'
+  import type { View } from './view.svelte'
+
+  let { view }: { view: View } = $props()
 
   function drop(e: MouseEvent, items: Items) {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -12,14 +14,14 @@
 
 <div class="bar" role="toolbar" aria-label="Commands">
   <button title="New folder (Ctrl+Shift+N)" onclick={newFolder}>
-    <span class="accent"><Icon name="add" size={18} /></span> New folder
+    <span class="accent"><Icon name="add" size={18} /></span> <span class="word">New folder</span>
   </button>
   <span class="line"></span>
-  <button title="Rename (F2)" aria-label="Rename" disabled={!explorer.selection} onclick={() => startRename()}><Icon name="rename" size={18} /></button>
-  <button title="Delete (Del)" aria-label="Delete" disabled={!explorer.selection} onclick={() => askDelete()}><Icon name="delete" size={18} /></button>
+  <button title="Rename (F2)" aria-label="Rename" disabled={!view.selection} onclick={() => startRename()}><Icon name="rename" size={18} /></button>
+  <button title="Delete (Del)" aria-label="Delete" disabled={!view.selection} onclick={() => askDelete()}><Icon name="delete" size={18} /></button>
   <span class="line"></span>
-  <button onclick={(e) => drop(e, sortMenu())}><Icon name="sort" size={18} /> Sort <Icon name="chevronDown" size={12} /></button>
-  <button onclick={(e) => drop(e, viewMenu())}><Icon name="view" size={18} /> View <Icon name="chevronDown" size={12} /></button>
+  <button onclick={(e) => drop(e, sortMenu(view))}><Icon name="sort" size={18} /> <span class="word">Sort</span> <Icon name="chevronDown" size={12} /></button>
+  <button onclick={(e) => drop(e, viewMenu(view))}><Icon name="view" size={18} /> <span class="word">View</span> <Icon name="chevronDown" size={12} /></button>
 </div>
 
 <style>
@@ -31,8 +33,6 @@
     padding: 4px 10px 6px;
     border-bottom: 1px solid var(--line);
     background: var(--panel);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
-    z-index: 1;
   }
   button {
     display: flex;
@@ -40,6 +40,11 @@
     gap: 7px;
     height: 34px;
     padding: 0 10px;
+  }
+  @container pane (max-width: 480px) {
+    .word {
+      display: none;
+    }
   }
   .accent {
     display: grid;

@@ -1,0 +1,117 @@
+// One tab: where it has been, and the folder it shows.
+import { listDir, openFile, type Entry } from '../backend/files'
+import { settings } from '../settings/settings.svelte'
+import { sortEntries, type SortKey } from './sort'
+
+export class View {
+  readonly id: number
+  history = $state<string[]>([])
+  at = $state(0)
+  entries = $state.raw<Entry[]>([])
+  selected = $state<string | null>(null)
+  renaming = $state<string | null>(null)
+  query = $state('')
+  error = $state('')
+  loading = $state(false)
+  /** The address while it is being typed. */
+  typed = $state<string | null>(null)
+  layout = $state(settings.view)
+  sortKey = $state(settings.sortKey)
+  ascending = $state(settings.ascending)
+
+  path = $derived(this.history[this.at] ?? '')
+
+  /** What the list shows: filtered and in order. */
+  shown = $derived.by(() => {
+    const query = this.query.trim().toLowerCase()
+    const entries = this.entries.filter((e) => (settings.showHidden || !e.hidden) && e.name.toLowerCase().includes(query))
+    return sortEntries(entries, this.sortKey, this.ascending)
+  })
+
+  selection = $derived(this.shown.find((e) => e.path === this.selected))
+
+  #request = 0
+  #loaded = ''
+
+  constructor(id: number, path: string) {
+    this.id = id
+    this.history = [path]
+  }
+
+  // Each tab has its own order and layout; the last choice is also what a new tab starts with.
+  sort(key: SortKey, ascending = this.ascending) {
+    settings.sortKey = this.sortKey = key
+    settings.ascending = this.ascending = ascending
+  }
+
+  /** A click on a column: the one already sorted by turns round, another starts ascending. */
+  sortBy(key: SortKey) {
+    this.sort(key, this.sortKey === key ? !this.ascending : true)
+  }
+
+  show(layout: typeof settings.view) {
+    settings.view = this.layout = layout
+  }
+
+  go(path: string) {
+    if (path === this.path) return this.load()
+    this.history = [...this.history.slice(0, this.at + 1), path]
+    this.at++
+    return this.load()
+  }
+
+  back() {
+    if (!this.at) return
+    this.at--
+    return this.load()
+  }
+
+  forward() {
+    if (this.at >= this.history.length - 1) return
+    this.at++
+    return this.load()
+  }
+
+  async open(entry: Entry) {
+    if (entry.isDir) return this.go(entry.path)
+    await this.run(() => openFile(entry.path))
+  }
+
+  /** Does something to the files and shows what went wrong, if anything did. */
+  async run(action: () => Promise<unknown>) {
+    this.error = ''
+    try {
+      await action()
+      return true
+    } catch (e) {
+      this.error = String(e)
+      return false
+    }
+  }
+
+  /** Reads the folder, anew if it is the one already shown. */
+  async load() {
+    const path = this.path
+    const request = ++this.#request
+    if (path !== this.#loaded) {
+      this.#loaded = path
+      this.entries = []
+      this.selected = this.renaming = null
+      this.query = ''
+    }
+    this.error = ''
+    this.loading = true
+    try {
+      const entries = await listDir(path)
+      // A slow folder may answer after the next one was opened.
+      if (request === this.#request) this.entries = entries
+    } catch (e) {
+      if (request === this.#request) {
+        this.entries = []
+        this.error = String(e)
+      }
+    } finally {
+      if (request === this.#request) this.loading = false
+    }
+  }
+}

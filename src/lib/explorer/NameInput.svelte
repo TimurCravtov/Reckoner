@@ -2,22 +2,22 @@
   // The name of an entry while it is being changed, in the list itself.
   import type { Entry } from '../backend/files'
   import { rename } from './actions.svelte'
-  import { explorer } from './explorer.svelte'
+  import type { View } from './view.svelte'
 
-  let { entry }: { entry: Entry } = $props()
+  let { view, entry }: { view: View; entry: Entry } = $props()
 
   // svelte-ignore state_referenced_locally
   let name = $state(entry.name)
 
   function done() {
     // Enter and Escape also take the field away, which blurs it: only the first of them counts.
-    if (explorer.renaming === entry.path) rename(entry, name)
+    if (view.renaming === entry.path) rename(view, entry, name)
   }
 
   function key(e: KeyboardEvent) {
     e.stopPropagation()
     if (e.key === 'Enter') done()
-    if (e.key === 'Escape') explorer.renaming = null
+    if (e.key === 'Escape') view.renaming = null
   }
 
   function focused(node: HTMLInputElement) {

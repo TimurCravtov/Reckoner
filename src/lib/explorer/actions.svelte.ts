@@ -1,9 +1,10 @@
 // What can be done to files, shared by the command bar, the right-click menus and the keyboard.
 import { createFolder, deleteEntry, renameEntry, type Entry } from '../backend/files'
-import { settings, sortBy } from '../settings/settings.svelte'
+import { settings } from '../settings/settings.svelte'
 import type { Items } from '../ui/Menu.svelte'
 import { explorer } from './explorer.svelte'
 import { freeName, type SortKey } from './sort'
+import type { View } from './view.svelte'
 
 export const actions = $state({
   /** The entry a delete is being confirmed for. */
@@ -15,71 +16,75 @@ export function showMenu(at: { x: number; y: number }, items: Items) {
   actions.menu = { x: at.x, y: at.y, items }
 }
 
-const select = (name: string) => {
-  const entry = explorer.entries.find((e) => e.name === name)
-  explorer.selected = entry?.path ?? null
+const select = (view: View, name: string) => {
+  const entry = view.entries.find((e) => e.name === name)
+  view.selected = entry?.path ?? null
   return entry
 }
 
 export async function newFolder() {
-  const dir = explorer.path
-  const name = freeName('New folder', explorer.entries.map((e) => e.name))
-  if (!(await explorer.run(() => createFolder(dir, name)))) return
-  explorer.query = ''
+  const view = explorer.active
+  if (!view) return
+  const dir = view.path
+  const name = freeName('New folder', view.entries.map((e) => e.name))
+  if (!(await view.run(() => createFolder(dir, name)))) return
+  view.query = ''
   await explorer.refresh()
-  explorer.renaming = select(name)?.path ?? null
+  view.renaming = select(view, name)?.path ?? null
 }
 
-export async function rename(entry: Entry, name: string) {
-  explorer.renaming = null
+export async function rename(view: View, entry: Entry, name: string) {
+  view.renaming = null
   if (!name.trim() || name === entry.name) return
-  if (!(await explorer.run(() => renameEntry(entry.path, name)))) return
+  if (!(await view.run(() => renameEntry(entry.path, name)))) return
   await explorer.refresh()
-  select(name)
+  select(view, name)
 }
 
-export function askDelete(entry = explorer.selection) {
+export function askDelete(entry = explorer.active?.selection) {
   if (entry) actions.deleting = entry
 }
 
 export async function confirmDelete() {
   const entry = actions.deleting
+  const view = explorer.active
   actions.deleting = null
-  if (entry && (await explorer.run(() => deleteEntry(entry.path)))) await explorer.refresh()
+  if (entry && view && (await view.run(() => deleteEntry(entry.path)))) await explorer.refresh()
 }
 
-export function startRename(entry = explorer.selection) {
-  if (entry) explorer.renaming = entry.path
+export function startRename(entry = explorer.active?.selection) {
+  if (entry && explorer.active) explorer.active.renaming = entry.path
 }
 
 const COLUMNS: [SortKey, string][] = [['name', 'Name'], ['modified', 'Date modified'], ['type', 'Type'], ['size', 'Size']]
 
-export const sortMenu = (): Items => [
-  ...COLUMNS.map(([key, label]) => ({ label, checked: settings.sortKey === key, action: () => sortBy(key) })),
+export const sortMenu = (view: View): Items => [
+  ...COLUMNS.map(([key, label]) => ({ label, checked: view.sortKey === key, action: () => view.sort(key) })),
   'line',
-  { label: 'Ascending', checked: settings.ascending, action: () => (settings.ascending = true) },
-  { label: 'Descending', checked: !settings.ascending, action: () => (settings.ascending = false) },
+  { label: 'Ascending', checked: view.ascending, action: () => view.sort(view.sortKey, true) },
+  { label: 'Descending', checked: !view.ascending, action: () => view.sort(view.sortKey, false) },
 ]
 
-export const viewMenu = (): Items => [
-  { label: 'Details', checked: settings.view === 'details', action: () => (settings.view = 'details') },
-  { label: 'Large icons', checked: settings.view === 'grid', action: () => (settings.view = 'grid') },
+export const viewMenu = (view: View): Items => [
+  { label: 'Details', checked: view.layout === 'details', action: () => view.show('details') },
+  { label: 'Large icons', checked: view.layout === 'grid', action: () => view.show('grid') },
   'line',
   { label: 'Hidden items', checked: settings.showHidden, action: () => (settings.showHidden = !settings.showHidden) },
   { label: 'Dark mode', checked: settings.theme === 'dark', action: () => (settings.theme = settings.theme === 'dark' ? 'light' : 'dark') },
 ]
 
 export const entryMenu = (entry: Entry): Items => [
-  { label: 'Open', hint: 'Enter', action: () => explorer.open(entry) },
+  { label: 'Open', hint: 'Enter', action: () => explorer.active?.open(entry) },
   { label: 'Open in new tab', disabled: !entry.isDir, action: () => explorer.openTab(entry.path) },
+  { label: 'Open in split view', disabled: !entry.isDir, action: () => explorer.openBeside(entry.path) },
   'line',
   { label: 'Rename', hint: 'F2', action: () => startRename(entry) },
   { label: 'Delete', hint: 'Del', action: () => askDelete(entry) },
 ]
 
-export const folderMenu = (): Items => [
+export const folderMenu = (view: View): Items => [
   { label: 'New folder', hint: 'Ctrl+Shift+N', action: newFolder },
   { label: 'Refresh', hint: 'F5', action: () => explorer.refresh() },
   'line',
-  ...viewMenu(),
+  ...viewMenu(view),
 ]

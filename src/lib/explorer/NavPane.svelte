@@ -16,15 +16,16 @@
 
 {#snippet row(path: string, label: string, kind: Kind)}
   <button
-    class={{ current: path === explorer.path }}
-    onclick={() => explorer.go(path)}
+    class={{ current: path === explorer.active?.path }}
+    onclick={() => explorer.active?.go(path)}
     onauxclick={(e) => e.button === 1 && explorer.openTab(path)}
     oncontextmenu={(e) => {
       e.preventDefault()
       e.stopPropagation()
       showMenu(e, [
-        { label: 'Open', action: () => explorer.go(path) },
+        { label: 'Open', action: () => explorer.active?.go(path) },
         { label: 'Open in new tab', action: () => explorer.openTab(path) },
+        { label: 'Open in split view', action: () => explorer.openBeside(path) },
       ])
     }}
   >

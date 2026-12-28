@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Entry } from '../backend/files'
   import { isAndroid } from '../platform/platform'
-  import { settings, sortBy, type Column } from '../settings/settings.svelte'
+  import { settings, type Column } from '../settings/settings.svelte'
   import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
   import { moved, reorder } from '../ui/reorder'
@@ -9,9 +9,12 @@
   import { explorer } from './explorer.svelte'
   import { category, date, kilobytes, typeName } from './format'
   import NameInput from './NameInput.svelte'
+  import type { View } from './view.svelte'
+
+  let { view }: { view: View } = $props()
 
   const LABELS: Record<Column, string> = { name: 'Name', modified: 'Date modified', type: 'Type', size: 'Size' }
-  const WIDTHS: Record<Column, string> = { name: 'minmax(180px, 1fr)', modified: '140px', type: '130px', size: '90px' }
+  const WIDTHS: Record<Column, string> = { name: 'minmax(140px, 1fr)', modified: 'minmax(70px, 140px)', type: 'minmax(60px, 130px)', size: 'minmax(56px, 90px)' }
 
   const template = $derived(settings.columns.map((c) => WIDTHS[c]).join(' '))
 
@@ -26,15 +29,15 @@
   // A click selects and a double click opens. A tap on a phone opens.
   function click(entry: Entry, e: MouseEvent) {
     e.stopPropagation()
-    explorer.selected = entry.path
-    if (isAndroid) explorer.open(entry)
+    view.selected = entry.path
+    if (isAndroid) view.open(entry)
   }
 
   function menu(e: MouseEvent, entry?: Entry) {
     e.preventDefault()
     e.stopPropagation()
-    explorer.selected = entry?.path ?? null
-    showMenu(e, entry ? entryMenu(entry) : folderMenu())
+    view.selected = entry?.path ?? null
+    showMenu(e, entry ? entryMenu(entry) : folderMenu(view))
   }
 
   // Keeps the entry picked with the keyboard in sight.
@@ -46,46 +49,46 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events (the keys are handled for the whole window, in App.svelte) -->
-<div class={['list', settings.view]} role="grid" tabindex="-1" style:--columns={template} onclick={() => (explorer.selected = null)} oncontextmenu={(e) => menu(e)}>
-  {#if settings.view === 'details'}
+<div class={['list', view.layout]} role="grid" tabindex="-1" style:--columns={template} onclick={() => (view.selected = null)} oncontextmenu={(e) => menu(e)}>
+  {#if view.layout === 'details'}
     <div class="head" role="row">
       {#each settings.columns as column, i (column)}
         <button
           role="columnheader"
           class={column}
           {@attach reorder('column', i, (from, to) => (settings.columns = moved(settings.columns, from, to)))}
-          onclick={(e) => (e.stopPropagation(), sortBy(column))}
+          onclick={(e) => (e.stopPropagation(), view.sortBy(column))}
         >
           {LABELS[column]}
-          {#if settings.sortKey === column}<span class="way"><Icon name={settings.ascending ? 'chevronUp' : 'chevronDown'} size={12} /></span>{/if}
+          {#if view.sortKey === column}<span class="way"><Icon name={view.ascending ? 'chevronUp' : 'chevronDown'} size={12} /></span>{/if}
         </button>
       {/each}
     </div>
   {/if}
 
   <div class="rows">
-    {#each explorer.shown as entry (entry.path)}
+    {#each view.shown as entry (entry.path)}
       <div
-        class={['row', { selected: explorer.selected === entry.path, hidden: entry.hidden }]}
+        class={['row', { selected: view.selected === entry.path, hidden: entry.hidden }]}
         role="row"
         tabindex="-1"
-        aria-selected={explorer.selected === entry.path}
-        title={settings.view === 'grid' ? entry.name : undefined}
-        {@attach follow(explorer.selected === entry.path)}
+        aria-selected={view.selected === entry.path}
+        title={view.layout === 'grid' ? entry.name : undefined}
+        {@attach follow(view.selected === entry.path)}
         onclick={(e) => click(entry, e)}
-        ondblclick={() => explorer.open(entry)}
+        ondblclick={() => view.open(entry)}
         onauxclick={(e) => e.button === 1 && entry.isDir && explorer.openTab(entry.path)}
         oncontextmenu={(e) => menu(e, entry)}
       >
-        {#if settings.view === 'grid'}
+        {#if view.layout === 'grid'}
           <FileIcon kind={kind(entry)} size={52} />
-          {#if explorer.renaming === entry.path}<NameInput {entry} />{:else}<span class="name">{entry.name}</span>{/if}
+          {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span class="name">{entry.name}</span>{/if}
         {:else}
           {#each settings.columns as column (column)}
             {#if column === 'name'}
               <div class="cell name" role="gridcell">
                 <FileIcon kind={kind(entry)} size={18} />
-                {#if explorer.renaming === entry.path}<NameInput {entry} />{:else}<span>{entry.name}</span>{/if}
+                {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
               </div>
             {:else}
               <div class={['cell', column]} role="gridcell">{cell(entry, column)}</div>
@@ -96,14 +99,15 @@
     {/each}
   </div>
 
-  {#if !explorer.loading && !explorer.error && !explorer.shown.length}
-    <p>{explorer.query ? 'No items match your search.' : 'This folder is empty.'}</p>
+  {#if !view.loading && !view.error && !view.shown.length}
+    <p>{view.query ? 'No items match your search.' : 'This folder is empty.'}</p>
   {/if}
 </div>
 
 <style>
   .list {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     overflow: auto;
     outline: none;
   }

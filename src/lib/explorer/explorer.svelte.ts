@@ -1,128 +1,76 @@
-// The tabs, and the folder the current one shows.
+// The tabs, and the panes they are in.
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { listDir, openFile, type Entry } from '../backend/files'
-import { settings } from '../settings/settings.svelte'
-import { moved } from '../ui/reorder'
-import { sortEntries } from './sort'
-
-export interface Tab {
-  id: number
-  history: string[]
-  at: number
-}
+import * as screen from './panes'
+import { View } from './view.svelte'
 
 class Explorer {
-  tabs = $state<Tab[]>([])
-  current = $state(0)
-  entries = $state.raw<Entry[]>([])
-  selected = $state<string | null>(null)
-  renaming = $state<string | null>(null)
-  query = $state('')
-  error = $state('')
-  loading = $state(false)
-
-  tab = $derived(this.tabs.find((t) => t.id === this.current))
-  path = $derived(this.tab?.history[this.tab.at] ?? '')
-
-  /** What the list shows: filtered and in order. */
-  shown = $derived.by(() => {
-    const query = this.query.trim().toLowerCase()
-    const entries = this.entries.filter((e) => (settings.showHidden || !e.hidden) && e.name.toLowerCase().includes(query))
-    return sortEntries(entries, settings.sortKey, settings.ascending)
-  })
-
-  selection = $derived(this.shown.find((e) => e.path === this.selected))
-
-  #request = 0
-  #loaded = ''
+  /** The folder a new tab opens. */
+  home = $state('')
+  #views = $state.raw<View[]>([])
+  #screen = $state.raw<screen.Screen>(screen.EMPTY)
   #ids = 0
 
-  openTab(path: string) {
-    const id = ++this.#ids
-    this.tabs.push({ id, history: [path], at: 0 })
-    return this.switchTab(id)
+  /** What is on screen, left to right. */
+  panes = $derived(
+    this.#screen.panes.map((pane) => ({
+      tabs: pane.open.map((id) => this.#view(id)),
+      view: this.#view(pane.shown),
+      active: pane.shown === this.#screen.active,
+    })),
+  )
+  /** The tab in use: the one the sidebar and the keys are for. */
+  active = $derived(this.#views.find((v) => v.id === this.#screen.active))
+
+  #view(id: number) {
+    return this.#views.find((v) => v.id === id)!
   }
 
-  switchTab(id: number) {
-    this.current = id
-    return this.#load(this.path)
+  /** Puts another arrangement on screen; what comes into view is read again. */
+  #show(next: screen.Screen) {
+    const before = this.#screen.panes.map((p) => p.shown)
+    this.#screen = next
+    for (const { shown } of next.panes) if (!before.includes(shown)) this.#view(shown).load()
+  }
+
+  openTab(path = this.home) {
+    const view = new View(++this.#ids, path)
+    this.#views = [...this.#views, view]
+    this.#show(screen.add(this.#screen, view.id))
+  }
+
+  openBeside(path: string) {
+    this.openTab(path)
+    this.#show(screen.split(this.#screen, this.#ids))
+  }
+
+  pick(id: number) {
+    this.#show(screen.pick(this.#screen, id))
+  }
+
+  /** Alt + click on a tab. The only tab there is gets a second one of its folder beside it. */
+  toggleSplit(id: number) {
+    if (this.#views.length === 1) this.openBeside(this.#view(id).path)
+    else this.#show(screen.toggleSplit(this.#screen, id))
   }
 
   closeTab(id: number) {
-    if (this.tabs.length === 1) return getCurrentWindow().close()
-    const at = this.tabs.findIndex((t) => t.id === id)
-    this.tabs.splice(at, 1)
-    if (id === this.current) return this.switchTab(this.tabs[Math.min(at, this.tabs.length - 1)]!.id)
+    if (this.#views.length === 1) return getCurrentWindow().close()
+    this.#show(screen.close(this.#screen, id))
+    this.#views = this.#views.filter((v) => v.id !== id)
   }
 
-  moveTab(from: number, to: number) {
-    this.tabs = moved(this.tabs, from, to)
+  moveTab(id: number, target: number) {
+    this.#show(screen.move(this.#screen, id, target))
   }
 
-  go(path: string) {
-    const tab = this.tab
-    if (!tab) return this.openTab(path)
-    if (path === this.path) return this.refresh()
-    tab.history = [...tab.history.slice(0, tab.at + 1), path]
-    tab.at++
-    return this.#load(path)
+  /** Ctrl + Tab. */
+  step(by: number) {
+    this.#show(screen.step(this.#screen, by))
   }
 
-  back() {
-    if (!this.tab?.at) return
-    this.tab.at--
-    return this.#load(this.path)
-  }
-
-  forward() {
-    if (!this.tab || this.tab.at >= this.tab.history.length - 1) return
-    this.tab.at++
-    return this.#load(this.path)
-  }
-
+  /** Reads every folder on screen again, as a change may show in more than one. */
   refresh() {
-    return this.#load(this.path)
-  }
-
-  async open(entry: Entry) {
-    if (entry.isDir) return this.go(entry.path)
-    await this.run(() => openFile(entry.path))
-  }
-
-  /** Does something to the files and shows what went wrong, if anything did. */
-  async run(action: () => Promise<unknown>) {
-    this.error = ''
-    try {
-      await action()
-      return true
-    } catch (e) {
-      this.error = String(e)
-      return false
-    }
-  }
-
-  async #load(path: string) {
-    const request = ++this.#request
-    if (path !== this.#loaded) {
-      this.#loaded = path
-      this.entries = []
-      this.selected = this.renaming = null
-      this.query = ''
-    }
-    this.error = ''
-    this.loading = true
-    try {
-      const entries = await listDir(path)
-      // A slow folder may answer after the next one was opened.
-      if (request === this.#request) this.entries = entries
-    } catch (e) {
-      if (request === this.#request) {
-        this.entries = []
-        this.error = String(e)
-      }
-    } finally {
-      if (request === this.#request) this.loading = false
-    }
+    return Promise.all(this.panes.map((pane) => pane.view.load()))
   }
 }
 

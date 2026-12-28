@@ -3,33 +3,32 @@
   import Icon from '../ui/Icon.svelte'
   import { explorer } from './explorer.svelte'
   import { crumbs, parent } from './paths'
+  import type { View } from './view.svelte'
 
-  const tab = $derived(explorer.tab)
-  const up = $derived(explorer.path ? parent(explorer.path) : null)
-  const trail = $derived(explorer.path ? crumbs(explorer.path) : [])
+  let { view }: { view: View } = $props()
 
-  /** The text of the address while it is being typed. */
-  let typed = $state<string | null>(null)
-  let search: HTMLInputElement
+  const up = $derived(parent(view.path))
+  const trail = $derived(crumbs(view.path))
   let way = $state<HTMLElement>()
-
-  export const editAddress = () => (typed = explorer.path)
-  export const focusSearch = () => search.focus()
+  let width = $state(0)
+  let cut = $state(false)
 
   // Keep the open folder in sight when the way to it is longer than the bar.
   $effect(() => {
-    void explorer.path
-    if (way) way.scrollLeft = way.scrollWidth
+    void [view.path, width]
+    if (!way) return
+    way.scrollLeft = way.scrollWidth
+    cut = way.scrollWidth > way.clientWidth
   })
 
   function submit(e: KeyboardEvent) {
-    if (e.key === 'Escape') typed = null
-    if (e.key !== 'Enter' || typed === null) return
-    let path = typed.trim().replace(/^"|"$/g, '')
+    if (e.key === 'Escape') view.typed = null
+    if (e.key !== 'Enter' || view.typed === null) return
+    let path = view.typed.trim().replace(/^"|"$/g, '')
     if (/^[A-Za-z]:$/.test(path)) path += '\\'
-    typed = null
-    if (/^([A-Za-z]:[\\/]|\\\\|\/)/.test(path)) explorer.go(path)
-    else explorer.error = 'Type a full path, such as C:\\Users.'
+    view.typed = null
+    if (/^([A-Za-z]:[\\/]|\\\\|\/)/.test(path)) view.go(path)
+    else view.error = 'Type a full path, such as C:\\Users.'
   }
 
   function focused(node: HTMLInputElement) {
@@ -39,34 +38,33 @@
 </script>
 
 <div class="row">
-  <button title="Back (Alt+Left)" aria-label="Back" disabled={!tab?.at} onclick={() => explorer.back()}><Icon name="back" /></button>
-  <button title="Forward (Alt+Right)" aria-label="Forward" disabled={!tab || tab.at >= tab.history.length - 1} onclick={() => explorer.forward()}><Icon name="forward" /></button>
-  <button title="Up (Alt+Up)" aria-label="Up" disabled={!up} onclick={() => up && explorer.go(up)}><Icon name="up" /></button>
-  <button title="Refresh (F5)" aria-label="Refresh" onclick={() => explorer.refresh()}><Icon name="refresh" /></button>
+  <button title="Back (Alt+Left)" aria-label="Back" disabled={!view.at} onclick={() => view.back()}><Icon name="back" /></button>
+  <button title="Forward (Alt+Right)" aria-label="Forward" disabled={view.at >= view.history.length - 1} onclick={() => view.forward()}><Icon name="forward" /></button>
+  <button title="Up (Alt+Up)" aria-label="Up" disabled={!up} onclick={() => up && view.go(up)}><Icon name="up" /></button>
+  <button class="refresh" title="Refresh (F5)" aria-label="Refresh" onclick={() => explorer.refresh()}><Icon name="refresh" /></button>
 
   <div class="field address">
-    {#if typed !== null}
-      <input aria-label="Address" spellcheck="false" bind:value={typed} {@attach focused} onkeydown={submit} onblur={() => (typed = null)} />
+    {#if view.typed !== null}
+      <input aria-label="Address" spellcheck="false" bind:value={view.typed} {@attach focused} onkeydown={submit} onblur={() => (view.typed = null)} />
     {:else}
-      <div class="way" bind:this={way}>
-        <span class="start"><FileIcon kind="computer" /></span>
+      <span class="start"><FileIcon kind="computer" /></span>
+      <div class={['way', { cut }]} bind:this={way} bind:clientWidth={width}>
         {#each trail as crumb (crumb.path)}
           <span class="between"><Icon name="chevron" size={12} /></span>
-          <button onclick={() => explorer.go(crumb.path)}>{crumb.name}</button>
+          <button onclick={() => view.go(crumb.path)}>{crumb.name}</button>
         {/each}
-        <button class="blank" aria-label="Type a path (Ctrl+L)" onclick={editAddress}></button>
+        <button class="blank" aria-label="Type a path (Ctrl+L)" onclick={() => (view.typed = view.path)}></button>
       </div>
     {/if}
   </div>
 
   <div class="field search">
     <input
-      bind:this={search}
-      bind:value={explorer.query}
+      bind:value={view.query}
       aria-label="Search this folder"
       placeholder="Search {trail.at(-1)?.name ?? ''}"
       spellcheck="false"
-      onkeydown={(e) => e.key === 'Escape' && ((explorer.query = ''), search.blur())}
+      onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
     />
     <Icon name="search" size={14} />
   </div>
@@ -110,6 +108,14 @@
     padding-right: 10px;
     color: var(--muted);
   }
+  @container pane (max-width: 620px) {
+    .search {
+      width: 130px;
+    }
+    .refresh {
+      display: none !important;
+    }
+  }
   input {
     width: 100%;
     min-width: 0;
@@ -126,7 +132,13 @@
     height: 100%;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-left: 8px;
+  }
+  /* The beginning of a long path fades out. */
+  .way.cut {
+    mask-image: linear-gradient(90deg, transparent, #000 28px);
+  }
+  .start {
+    padding: 0 2px 0 10px;
   }
   .way button {
     flex: none;
