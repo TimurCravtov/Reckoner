@@ -14,13 +14,19 @@ export interface Spot {
   at: number
 }
 
+/** What it shows while it is open: one of its tabs, or a list to choose from. */
+export type Page = 'home' | 'controls' | 'apps' | 'outputs'
+
 export interface Mood {
   open: boolean
-  /** Choosing apps. */
-  choosing: boolean
+  page: Page
   /** A new song has just begun. */
   peeking: boolean
   music: boolean
+  /** Whether the brightness can be set, which takes a line of its own. */
+  dims: boolean
+  /** How many outputs there are to choose from. */
+  outputs: number
 }
 
 const OPEN = 384
@@ -30,11 +36,14 @@ export const DROP = 64
 
 export const lies = (side: Side) => side === 'top' || side === 'bottom'
 
-export function shapeOf({ open, choosing, peeking, music }: Mood, side: Side): Size {
-  if (open) return { width: OPEN, height: choosing ? TALLEST : music ? 208 : 156 }
+export function shapeOf({ open, page, peeking, music, dims, outputs }: Mood, side: Side): Size {
+  if (open) {
+    const height = { home: music ? 208 : 156, controls: dims ? 236 : 194, apps: TALLEST, outputs: Math.min(TALLEST, 76 + 36 * outputs) }
+    return { width: OPEN, height: height[page] }
+  }
   if (peeking && music) return { width: 330, height: 52 }
-  if (!lies(side)) return music ? { width: 36, height: 82 } : { width: 38, height: 88 }
-  return music ? { width: 216, height: 34 } : { width: 124, height: 30 }
+  if (!lies(side)) return music ? { width: 36, height: 82 } : { width: 38, height: 122 }
+  return music ? { width: 216, height: 34 } : { width: 204, height: 32 }
 }
 
 /** The window needs more: the shape runs out along the edge, swings past its size, and throws a shadow once it is big. */

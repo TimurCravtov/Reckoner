@@ -1,4 +1,6 @@
 mod apps;
+#[cfg(desktop)]
+mod device;
 mod files;
 #[cfg(desktop)]
 mod isle;
@@ -61,6 +63,14 @@ pub fn run() {
             files::delete_entry,
             files::open_file,
             files::open_link,
+            #[cfg(desktop)]
+            device::device_look,
+            #[cfg(desktop)]
+            device::device_set,
+            #[cfg(desktop)]
+            device::device_output,
+            #[cfg(desktop)]
+            device::device_settings,
             #[cfg(desktop)]
             isle::isle_area,
             #[cfg(desktop)]

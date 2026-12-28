@@ -2,13 +2,15 @@
   // The island at the edge of the screen: the time, or the music that plays. A click opens it. Dragged, it is a drop of
   // water that sticks to the side it comes near.
   import { onMount } from 'svelte'
+  import { lookAtDevice, openSettings, setDevice, useOutput, type Control, type Device } from '../backend/device'
   import { openFile } from '../backend/files'
   import { cover as readCover, look, makeRoom, openReckoner, readArea, shortcuts, turnIsle, type Area, type Music, type Shortcut } from '../backend/isle'
   import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
+  import Controls from './Controls.svelte'
   import Player from './Player.svelte'
-  import { DROP, lies, shapeOf, sides, spotAt, touching, windowFor, type Size, type Spot } from './shape'
+  import { DROP, lies, shapeOf, sides, spotAt, touching, windowFor, type Page, type Size, type Spot } from './shape'
 
   /** As many as fit in a line, beside Reckoner and the button that adds more. */
   const MOST = 6
@@ -16,17 +18,25 @@
   const FOLD = { top: 'chevronUp', bottom: 'chevronDown', left: 'chevronLeft', right: 'chevron' } as const
   /** How long the shape takes to settle, a little more than its transition. */
   const SETTLE = 520
+  const PAUSE = 30_000
 
   let music = $state<Music | null>(null)
+  /** When it was last playing. */
+  let played = $state(0)
   let cover = $state('')
   let open = $state(false)
-  let choosing = $state(false)
+  let page = $state<Page>('home')
   let peeking = $state(false)
   let now = $state(new Date())
+  /** Closed, it shows the time again once the music has been paused for a while. */
+  const song = $derived(music && (music.playing || now.getTime() - played < PAUSE) ? music : null)
   let known = $state.raw<{ pinned: Shortcut[]; all: Shortcut[] }>({ pinned: [], all: [] })
   /** The paths of the apps chosen, or null for those of the taskbar. */
   let chosen = $state.raw<string[] | null>(JSON.parse(localStorage.getItem('isle-apps') ?? 'null'))
   let failed = $state('')
+  let device = $state.raw<Device | null>(null)
+  /** What was asked of the computer and is not done yet. */
+  let wishes = $state<Partial<Record<Control, number>>>({})
 
   const apps = $derived.by(() => {
     if (!chosen) return known.pinned.slice(0, MOST)
@@ -39,6 +49,8 @@
   const time = $derived(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
   /** One above the other, where it is narrow. */
   const [hours, minutes] = $derived(time.split(/\D+/))
+  const month = $derived(now.toLocaleDateString([], { month: 'short' }))
+  const date = $derived(now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }))
   const day = $derived(now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))
 
   let area = $state.raw<Area>({ screen: '', width: 0, height: 0, pointer: [0, 0] })
@@ -59,7 +71,7 @@
   /** Whether the window has all of the screen it belongs on. It does, but for when it goes to another. */
   const full = $derived(area.width > 0 && innerWidth >= area.width - 2 && innerHeight >= area.height - 2)
 
-  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, choosing, peeking, music: !!music }, spot.side))
+  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, page, peeking, music: !!(open ? music : song), dims: device?.brightness != null, outputs: device?.outputs.length ?? 0 }, spot.side))
   let shape = $state.raw<Size>({ width: 0, height: 0 })
   /** As `shape`, but nothing runs again when it changes. */
   let shapeNow: Size = { width: 0, height: 0 }
@@ -201,7 +213,8 @@
       if (phase !== 'stuck' || Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return
       from.setPointerCapture(down.pointerId)
       clearTimeout(leaving)
-      open = choosing = peeking = false
+      open = peeking = false
+      page = 'home'
       drop = touching(spot, area)
       speed = { x: 0, y: 0 }
       phase = 'held'
@@ -266,6 +279,50 @@
       } else cover = ''
     }
     music = next
+    if (next?.playing) played = Date.now()
+    if (open && page !== 'home') await readDevice()
+  }
+
+  async function readDevice() {
+    device = await lookAtDevice().catch(() => device)
+  }
+
+  function turn(to: Page) {
+    page = to
+    failed = ''
+    if (to !== 'home') readDevice()
+  }
+
+  const busy = new Set<Control>()
+  /** A slider asks faster than Windows answers, so only the last of what it asked meanwhile is sent. */
+  async function set(what: Control, to: number) {
+    failed = ''
+    wishes[what] = to
+    if (busy.has(what)) return
+    busy.add(what)
+    try {
+      let sent
+      do {
+        sent = wishes[what]!
+        await setDevice(what, sent)
+      } while (wishes[what] !== sent)
+    } catch (e) {
+      failed = String(e)
+    }
+    busy.delete(what)
+    await readDevice()
+    if (!busy.has(what)) delete wishes[what]
+  }
+
+  /** Does something that Windows may refuse. */
+  async function attempt(action: Promise<void>, after: () => void) {
+    failed = ''
+    try {
+      await action
+      after()
+    } catch (e) {
+      failed = String(e)
+    }
   }
 
   onMount(() => {
@@ -292,10 +349,11 @@
   const stay = () => clearTimeout(leaving)
   function leave() {
     clearTimeout(leaving)
-    if (open) leaving = window.setTimeout(shut, choosing ? 1500 : 600)
+    if (open) leaving = window.setTimeout(shut, page === 'apps' || page === 'outputs' ? 1500 : 600)
   }
   function shut() {
-    open = choosing = false
+    open = false
+    page = 'home'
     failed = ''
   }
 
@@ -346,7 +404,7 @@
   onpointerdown={press}
   onpointerenter={stay}
   onpointerleave={leave}
-  onclick={(e) => (e.target as Element).closest('button') || (open = true) /* a button may just have closed it */}
+  onclick={(e) => (e.target as Element).closest('button') || open || ((open = true), readDevice()) /* a button may just have closed it */}
   oncontextmenu={(e) => e.preventDefault()}
   ondragstart={(e) => e.preventDefault() /* the browser would drag a picture out of it */}
 >
@@ -366,22 +424,24 @@
   <div class="closed" aria-hidden={open}>
     {#if loose}
       {#if cover}<img class="cover" src={cover} alt="" />{:else}<span class="logo"><Logo /></span>{/if}
-    {:else if music}
+    {:else if song}
       {#if cover}<img class="cover" src={cover} alt="" />{:else}<span class="logo"><Logo /></span>{/if}
-      <span class="title"><b>{music.title}</b>{#if peeking}<small>{music.artist}</small>{/if}</span>
+      <span class="title"><b>{song.title}</b>{#if peeking}<small>{song.artist}</small>{/if}</span>
       {@render bars()}
     {:else}
       <span class="logo"><Logo /></span>
-      <span class="clock">{#if spot.side === 'left' || spot.side === 'right'}{hours}<br />{minutes}{:else}{time}{/if}</span>
+      <span class="clock">
+        {#if lies(spot.side)}<b>{time}</b><span>{date}</span>{:else}<b>{hours}<br />{minutes}</b><span>{now.getDate()}<br />{month}</span>{/if}
+      </span>
     {/if}
   </div>
 
   <div class="opened" inert={!open}>
-    {#if choosing}
+    {#if page === 'apps'}
       <header>
         <strong>Apps on the island</strong>
         <span>{apps.length} of {MOST}</span>
-        <button class="pill" onclick={() => (choosing = false)}>Done</button>
+        <button class="pill" onclick={() => turn('home')}>Done</button>
         {@render collapse()}
       </header>
       <div class="choices">
@@ -394,21 +454,44 @@
           </button>
         {/each}
       </div>
-    {:else}
-      {#if music}
-        <Player {music} {cover} onchange={(now) => (music &&= { ...music, ...now })} onasked={() => setTimeout(update, 250)} />
-      {:else}
-        <div class="day"><strong>{time}</strong><span>{day}</span></div>
-      {/if}
-      <div class="apps">
-        <button title="Reckoner" aria-label="Reckoner" onclick={() => (openReckoner(), shut())}><span class="logo"><Logo /></span></button>
-        {#each apps as app (app.path)}
-          <button title={app.name} aria-label={app.name} onclick={() => start(app)}><AppIcon path={app.path} /></button>
+    {:else if page === 'outputs'}
+      <header>
+        <strong>Play sound on</strong>
+        <span role="status">{failed}</span>
+        <button class="pill" onclick={() => turn('controls')}>Back</button>
+        {@render collapse()}
+      </header>
+      <div class="choices short">
+        {#each device?.outputs ?? [] as output (output.id)}
+          <button class={{ there: output.current }} onclick={() => attempt(useOutput(output.id), () => turn('controls'))}>
+            <span>{output.name}</span>
+            <i>{output.current ? '✓' : ''}</i>
+          </button>
         {/each}
-        <button class="more" title="Choose apps" aria-label="Choose apps" onclick={() => (choosing = true)}>+</button>
       </div>
+    {:else}
+      {#if page === 'controls'}
+        {#if device}<Controls {device} {wishes} onset={set} onoutputs={() => turn('outputs')} onsettings={(what) => attempt(openSettings(what), shut)} />{/if}
+      {:else}
+        {#if music}
+          <Player {music} {cover} onchange={(now) => (music &&= { ...music, ...now })} onasked={() => setTimeout(update, 250)} />
+        {:else}
+          <div class="day"><strong>{time}</strong><span>{day}</span></div>
+        {/if}
+        <div class="apps">
+          <button title="Reckoner" aria-label="Reckoner" onclick={() => (openReckoner(), shut())}><span class="logo"><Logo /></span></button>
+          {#each apps as app (app.path)}
+            <button title={app.name} aria-label={app.name} onclick={() => start(app)}><AppIcon path={app.path} /></button>
+          {/each}
+          <button class="more" title="Choose apps" aria-label="Choose apps" onclick={() => turn('apps')}>+</button>
+        </div>
+      {/if}
       <footer>
-        <span role="status">{failed || (music ? `${time} · ${day}` : '')}</span>
+        <div class="tabs" role="tablist">
+          <button role="tab" title="Music and apps" aria-label="Music and apps" aria-selected={page === 'home'} onclick={() => turn('home')}><svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" /></svg></button>
+          <button role="tab" title="Wi-Fi, Bluetooth, sound" aria-label="Controls" aria-selected={page === 'controls'} onclick={() => turn('controls')}><svg viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8M15 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM9 13.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
+        </div>
+        <span role="status" title={failed}>{failed || (page === 'controls' ? (device?.battery != null ? `Battery ${device.battery}%${device.charging ? ', plugged in' : ''}` : '') : music ? `${time} · ${date}` : '')}</span>
         <button class="pill" title="The button beside Reckoner's name brings it back" onclick={() => turnIsle(false)}>Remove</button>
         {@render collapse()}
       </footer>
@@ -772,7 +855,14 @@
   }
   .tall .clock {
     flex: none;
-    line-height: 17px;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    line-height: 16px;
+  }
+  .tall .clock span {
+    font-size: 10px;
+    line-height: 12px;
   }
   .loose .closed {
     justify-content: center;
@@ -853,11 +943,23 @@
     font-size: 11px;
   }
   .clock {
+    display: flex;
     flex: 1;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
     text-align: center;
+    white-space: nowrap;
+  }
+  .clock b {
+    font-weight: 700;
+  }
+  .clock span {
+    color: #b4b4bb;
+    font-size: 12px;
+    font-weight: 400;
   }
   .bars {
     display: flex;
@@ -904,8 +1006,12 @@
   .day strong {
     font-size: 30px;
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 34px;
+  }
+  .day span {
+    font-size: 14px;
+    font-weight: 400;
   }
   .day span,
   header span,
@@ -954,9 +1060,6 @@
   header strong {
     font-size: 14px;
   }
-  header span {
-    flex: 1;
-  }
   .pill {
     height: 22px;
     padding: 0 10px;
@@ -974,8 +1077,45 @@
     padding: 0;
     place-items: center;
   }
-  footer > span {
+  footer > span,
+  header span {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 13px;
+    background: rgb(255 255 255 / 0.08);
+  }
+  .tabs button {
+    display: grid;
+    width: 32px;
+    height: 22px;
+    padding: 0;
+    border-radius: 11px;
+    color: #a1a1a8;
+    place-items: center;
+    transition: background 200ms ease, color 200ms ease;
+  }
+  .tabs button:enabled:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .tabs button[aria-selected='true'] {
+    background: rgb(255 255 255 / 0.22);
+    color: #fff;
+  }
+  .tabs svg {
+    width: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
   }
   .choices {
     display: grid;
@@ -986,6 +1126,11 @@
     align-content: start;
     scrollbar-color: rgb(255 255 255 / 0.3) transparent;
     scrollbar-width: thin;
+  }
+  .choices.short {
+    height: auto;
+    max-height: 270px;
+    padding-bottom: 0;
   }
   .choices button {
     display: flex;
