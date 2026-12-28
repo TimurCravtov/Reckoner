@@ -4,6 +4,7 @@ import { settings } from '../settings/settings.svelte'
 import type { Items } from '../ui/Menu.svelte'
 import { crossfade } from '../ui/motion'
 import { explorer } from './explorer.svelte'
+import { isPage } from './places'
 import { freeName, type SortKey } from './sort'
 import type { View } from './view.svelte'
 
@@ -25,7 +26,7 @@ const select = (view: View, name: string) => {
 
 export async function newFolder() {
   const view = explorer.active
-  if (!view?.path) return
+  if (!view || isPage(view.path)) return
   const dir = view.path
   const name = freeName('New folder', view.entries.map((e) => e.name))
   if (!(await view.run(() => createFolder(dir, name)))) return

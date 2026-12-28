@@ -2,7 +2,7 @@
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { HOME, isDrive, kindOf, labelOf } from './places'
+  import { HOME, isDrive, kindOf, labelOf, PC } from './places'
 
   const folders = $derived(explorer.places.filter((p) => !isDrive(p)))
   const drives = $derived(explorer.places.filter(isDrive))
@@ -38,7 +38,7 @@
   {/each}
   {#if drives.length}
     <hr />
-    <h2><FileIcon kind="computer" /> <span>This PC</span></h2>
+    {@render row(PC, PC, 'computer')}
     {#each drives as drive (drive.path)}
       <div class="inner">{@render row(drive.path, labelOf(drive), 'drive')}</div>
     {/each}
@@ -54,8 +54,7 @@
     padding: 8px 4px 8px 8px;
     overflow: auto;
   }
-  button,
-  h2 {
+  button {
     display: flex;
     flex: none;
     align-items: center;

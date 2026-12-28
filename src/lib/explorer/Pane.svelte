@@ -8,7 +8,7 @@
   import { explorer } from './explorer.svelte'
   import FileList from './FileList.svelte'
   import NavRow from './NavRow.svelte'
-  import { HOME } from './places'
+  import { isPage } from './places'
   import StartPage from './StartPage.svelte'
   import StatusBar from './StatusBar.svelte'
   import TabStrip from './TabStrip.svelte'
@@ -40,9 +40,9 @@
   <div class="body">
     {#key view.id}
       <NavRow {view} />
-      {#if view.path !== HOME}<CommandBar {view} />{/if}
+      {#if !isPage(view.path)}<CommandBar {view} />{/if}
       {#if view.error}<p role="alert" transition:slide={{ duration: time(160) }}>{view.error}</p>{/if}
-      {#if view.path === HOME}
+      {#if isPage(view.path)}
         <StartPage {view} />
       {:else}
         <FileList {view} />

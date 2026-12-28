@@ -10,5 +10,6 @@
 - Drag the mouse over files and folders to select them, with Ctrl to add more. Ctrl + click, Shift + click and Ctrl+A work too.
 - Select a folder to see how much room it takes, or turn on View > Folder sizes for all of them.
 - A main page with your folders, free space on your drives and the folders you opened last.
+- This PC shows your drives and the free space on each.
 - Sort and search a folder, and switch to large icons.
 - Browse, open, rename and delete files and make folders, on computers and Android.

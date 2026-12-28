@@ -8,7 +8,7 @@
   import { grow, time } from '../ui/motion'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { HOME, nameOf } from './places'
+  import { iconOf, nameOf } from './places'
   import { startTabDrag, tabDrag } from './tabDrag.svelte'
   import type { View } from './view.svelte'
 
@@ -98,7 +98,7 @@
           aria-selected={tab === shown}
           onclick={(e) => (e.altKey ? explorer.toggleSplit(tab.id) : explorer.pick(tab.id))}
         >
-          <FileIcon kind={tab.path === HOME ? 'home' : 'folder'} />
+          <FileIcon kind={iconOf(tab.path)} />
           <span>{name(tab)}</span>
         </button>
         <button class="small shut" title="Close tab" aria-label="Close tab" onclick={() => explorer.closeTab(tab.id)}><Icon name="close" size={14} /></button>

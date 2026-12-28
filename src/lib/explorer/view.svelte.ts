@@ -4,7 +4,7 @@ import { settings } from '../settings/settings.svelte'
 import { folderSizes } from './folderSizes.svelte'
 import { parent } from './paths'
 import { span, toggled } from './picking'
-import { HOME } from './places'
+import { HOME, isPage, PC } from './places'
 import { sortEntries, type SortKey } from './sort'
 
 export class View {
@@ -127,8 +127,8 @@ export class View {
     return this.load()
   }
 
-  /** The folder this one is in; from a drive, the main page; from there, nothing. */
-  above = $derived(this.path === HOME ? null : (parent(this.path) ?? HOME))
+  /** The folder this one is in; from a drive, the page with all of them; then the main page; from there, nothing. */
+  above = $derived(this.path === HOME ? null : this.path === PC ? HOME : (parent(this.path) ?? (/^[a-z]:/i.test(this.path) ? PC : HOME)))
 
   up() {
     if (this.above !== null) return this.go(this.above)
@@ -163,8 +163,8 @@ export class View {
       this.query = ''
     }
     this.error = ''
-    this.loading = path !== HOME
-    if (path === HOME) return
+    this.loading = !isPage(path)
+    if (isPage(path)) return
     try {
       const entries = await listDir(path)
       // A slow folder may answer after the next one was opened.

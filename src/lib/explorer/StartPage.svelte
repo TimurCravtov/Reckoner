@@ -1,12 +1,13 @@
 <script lang="ts">
   // The main page: what a new tab starts with, and what is left when the last one is closed.
+  // "This PC" is the part of it with the drives.
   import { driveSpace, type Space } from '../backend/files'
   import { settings } from '../settings/settings.svelte'
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
   import { size } from './format'
-  import { isDrive, kindOf, labelOf, nameOf } from './places'
+  import { HOME, isDrive, kindOf, labelOf, nameOf } from './places'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
@@ -54,10 +55,12 @@
 {/snippet}
 
 <div class="page">
-  <h2>Folders</h2>
-  <div class="cards">
-    {#each folders as place (place.path)}{@render card(place.path, labelOf(place), kindOf(place), place.path)}{/each}
-  </div>
+  {#if view.path === HOME}
+    <h2>Folders</h2>
+    <div class="cards">
+      {#each folders as place (place.path)}{@render card(place.path, labelOf(place), kindOf(place), place.path)}{/each}
+    </div>
+  {/if}
 
   {#if drives.length}
     <h2>Drives</h2>
@@ -69,7 +72,7 @@
     </div>
   {/if}
 
-  {#if settings.recent.length}
+  {#if view.path === HOME && settings.recent.length}
     <h2>Recent <button class="clear" onclick={() => (settings.recent = [])}>Clear</button></h2>
     <div class="cards">
       {#each settings.recent as path (path)}{@render card(path, nameOf(path), 'folder', path)}{/each}

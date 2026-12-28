@@ -4,12 +4,12 @@
   import { time } from '../ui/motion'
   import { explorer } from './explorer.svelte'
   import { crumbs } from './paths'
-  import { HOME } from './places'
+  import { HOME, isPage, nameOf } from './places'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
 
-  const trail = $derived(view.path === HOME ? [] : crumbs(view.path))
+  const trail = $derived(isPage(view.path) ? [] : crumbs(view.path))
   let way = $state<HTMLElement>()
   let width = $state(0)
   let cut = $state(false)
@@ -56,7 +56,7 @@
     {:else}
       <button class="start" title="Home" aria-label="Home" onclick={() => view.go(HOME)}><FileIcon kind="home" /></button>
       <div class={['way', { cut }]} bind:this={way} bind:clientWidth={width}>
-        {#if view.path === HOME}<span class="here">Home</span>{/if}
+        {#if isPage(view.path)}<span class="here">{nameOf(view.path)}</span>{/if}
         {#each trail as crumb (crumb.path)}
           <span class="between"><Icon name="chevron" size={12} /></span>
           <button onclick={() => view.go(crumb.path)}>{crumb.name}</button>
@@ -66,7 +66,7 @@
     {/if}
   </div>
 
-  {#if view.path !== HOME}
+  {#if !isPage(view.path)}
     <div class="field search">
       <input
         bind:value={view.query}
