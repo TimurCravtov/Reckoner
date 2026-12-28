@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { Category } from '../explorer/format'
 
-  export type Kind = 'folder' | 'drive' | 'home' | 'desktop' | 'documents' | 'downloads' | 'pictures' | 'computer' | Category
+  export type Kind = 'folder' | 'drive' | 'home' | 'desktop' | 'documents' | 'downloads' | 'pictures' | 'computer' | 'cloud' | 'google' | Category
 </script>
 
 <script lang="ts">
@@ -47,6 +47,12 @@
   {:else if kind === 'computer'}
     <rect x="1.5" y="2.5" width="13" height="9" rx="1" fill="#3d8fd9" />
     <path fill="#8d949e" d="M5 13h6v1.5H5z" />
+  {:else if kind === 'cloud'}
+    <path fill="#2f8fe8" d="M4.3 13a3.3 3.3 0 0 1-.5-6.55A4.4 4.4 0 0 1 12.2 7 3 3 0 0 1 12 13z" />
+  {:else if kind === 'google'}
+    <path fill="#2faa5a" d="M5.6 2L8 6.2 3.4 14 1 9.9z" />
+    <path fill="#fbbc2c" d="M5.6 2h4.8L15 9.9h-4.8z" />
+    <path fill="#3b82f0" d="M5.8 9.9H15L12.6 14H3.4z" />
   {:else}
     <path fill="#f4f6f8" stroke="#8b929c" stroke-width=".8" d="M3 1.5h6.5L13 5v9.5H3z" />
     <path fill="#cfd5dd" d="M9.5 1.5V5H13z" />

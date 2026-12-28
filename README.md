@@ -10,7 +10,7 @@ A small file explorer for computers and Android phones, built with Rust, [Tauri]
 - Select several: drag a box, Ctrl or Shift + click, Ctrl+A; Ctrl + drag adds to the selection
 - Sort, search, and a details or large icons view, each tab with its own
 - The size of a folder when it is selected, or of all of them with View > Folder sizes
-- Shortcuts to the usual folders and drives
+- Shortcuts to the usual folders and drives, and to Google Drive, OneDrive, Dropbox and iCloud Drive if their app is installed
 - Open a file in the app the system has for it
 - Make a folder, rename, delete (to the recycle bin on a computer)
 - Hidden files on or off, light and dark

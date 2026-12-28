@@ -2,10 +2,9 @@
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { HOME, isDrive, kindOf, labelOf, PC } from './places'
+  import { grouped, HOME, kindOf, labelOf, PC } from './places'
 
-  const folders = $derived(explorer.places.filter((p) => !isDrive(p)))
-  const drives = $derived(explorer.places.filter(isDrive))
+  const { folders, drives, clouds } = $derived(grouped(explorer.places))
 </script>
 
 {#snippet row(path: string, label: string, kind: Kind)}
@@ -36,6 +35,12 @@
   {#each folders as place (place.path)}
     {@render row(place.path, labelOf(place), kindOf(place))}
   {/each}
+  {#if clouds.length}
+    <hr />
+    {#each clouds as place (place.path)}
+      {@render row(place.path, place.name, kindOf(place))}
+    {/each}
+  {/if}
   {#if drives.length}
     <hr />
     {@render row(PC, PC, 'computer')}

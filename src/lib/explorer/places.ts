@@ -14,7 +14,15 @@ export const isPage = (path: string) => path === HOME || path === PC
 const KINDS: Record<string, Kind> = { Desktop: 'desktop', Documents: 'documents', Downloads: 'downloads', Pictures: 'pictures', Computer: 'computer' }
 
 export const isDrive = (place: Place) => /^[A-Z]:$/.test(place.name)
-export const kindOf = (place: Place): Kind => (isDrive(place) ? 'drive' : (KINDS[place.name] ?? 'folder'))
+export const kindOf = (place: Place): Kind =>
+  place.cloud ? (place.name.includes('Google Drive') ? 'google' : 'cloud') : isDrive(place) ? 'drive' : (KINDS[place.name] ?? 'folder')
+
+/** The places as they are shown: folders, drives, and what is kept in the cloud. */
+export const grouped = (places: Place[]) => ({
+  folders: places.filter((p) => !p.cloud && !isDrive(p)),
+  drives: places.filter((p) => !p.cloud && isDrive(p)),
+  clouds: places.filter((p) => p.cloud),
+})
 
 /** The last part of a path, or the page's name. */
 export const nameOf = (path: string) => (path === HOME ? 'Home' : path === PC ? PC : crumbs(path).at(-1)!.name)

@@ -14,6 +14,8 @@ export interface Entry {
 export interface Place {
   name: string
   path: string
+  /** Kept in step with a service such as Google Drive. */
+  cloud: boolean
 }
 
 export const listDir = (path: string) => invoke<Entry[]>('list_dir', { path })

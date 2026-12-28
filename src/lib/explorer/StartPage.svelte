@@ -7,13 +7,12 @@
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
   import { size } from './format'
-  import { HOME, isDrive, kindOf, labelOf, nameOf } from './places'
+  import { grouped, HOME, kindOf, labelOf, nameOf } from './places'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
 
-  const folders = $derived(explorer.places.filter((p) => !isDrive(p)))
-  const drives = $derived(explorer.places.filter(isDrive))
+  const { folders, drives, clouds } = $derived(grouped(explorer.places))
   let spaces = $state<Record<string, Space>>({})
 
   $effect(() => {
@@ -69,6 +68,13 @@
         {const space = $derived(spaces[drive.path])}
         {@render card(drive.path, labelOf(drive), 'drive', space ? `${size(space.free)} free of ${size(space.total)}` : ' ', space)}
       {/each}
+    </div>
+  {/if}
+
+  {#if clouds.length}
+    <h2>Cloud</h2>
+    <div class="cards">
+      {#each clouds as place (place.path)}{@render card(place.path, place.name, kindOf(place), place.path)}{/each}
     </div>
   {/if}
 
