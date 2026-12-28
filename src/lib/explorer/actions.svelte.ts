@@ -8,8 +8,8 @@ import { freeName, type SortKey } from './sort'
 import type { View } from './view.svelte'
 
 export const actions = $state({
-  /** The entry a delete is being confirmed for. */
-  deleting: null as Entry | null,
+  /** The entries a delete is being confirmed for. */
+  deleting: null as Entry[] | null,
   menu: null as { x: number; y: number; items: Items } | null,
 })
 
@@ -42,15 +42,22 @@ export async function rename(view: View, entry: Entry, name: string) {
   select(view, name)
 }
 
-export function askDelete(entry = explorer.active?.selection) {
-  if (entry) actions.deleting = entry
+export function askDelete(entries = explorer.active?.chosen) {
+  if (entries?.length) actions.deleting = entries
 }
 
 export async function confirmDelete() {
-  const entry = actions.deleting
+  const entries = actions.deleting
   const view = explorer.active
   actions.deleting = null
-  if (entry && view && (await view.run(() => deleteEntry(entry.path)))) await explorer.refresh()
+  if (!entries || !view) return
+  let failed = ''
+  // One that cannot be deleted does not keep the others.
+  for (const entry of entries) if (!(await view.run(() => deleteEntry(entry.path)))) failed ||= view.error
+  if (failed && entries.length === 1) return
+  await explorer.refresh()
+  // Reading the folder again clears the message.
+  view.error = failed
 }
 
 export function startRename(entry = explorer.active?.selection) {
@@ -82,11 +89,21 @@ export const entryMenu = (entry: Entry): Items => [
   { label: 'Open in split view', disabled: !entry.isDir, action: () => explorer.openBeside(entry.path) },
   'line',
   { label: 'Rename', hint: 'F2', action: () => startRename(entry) },
-  { label: 'Delete', hint: 'Del', action: () => askDelete(entry) },
+  { label: 'Delete', hint: 'Del', action: () => askDelete([entry]) },
+]
+
+const selectAll = (view: View): Items[number] => ({ label: 'Select all', hint: 'Ctrl+A', disabled: !view.shown.length, action: () => view.pickAll() })
+
+/** For several entries at once. */
+export const chosenMenu = (view: View): Items => [
+  { label: `Delete ${view.chosen.length} items`, hint: 'Del', action: () => askDelete() },
+  'line',
+  selectAll(view),
 ]
 
 export const folderMenu = (view: View): Items => [
   { label: 'New folder', hint: 'Ctrl+Shift+N', action: newFolder },
+  selectAll(view),
   { label: 'Refresh', hint: 'F5', action: () => explorer.refresh() },
   'line',
   ...viewMenu(view),

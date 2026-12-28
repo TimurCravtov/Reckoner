@@ -8,7 +8,9 @@
   import Icon from '../ui/Icon.svelte'
   import { time } from '../ui/motion'
   import { moved, reorder } from '../ui/reorder'
-  import { entryMenu, folderMenu, showMenu } from './actions.svelte'
+  import { chosenMenu, entryMenu, folderMenu, showMenu } from './actions.svelte'
+  import { BoxSelect } from './boxSelect.svelte'
+  import type { Box } from './picking'
   import { explorer } from './explorer.svelte'
   import { folderSizes } from './folderSizes.svelte'
   import { category, date, size, typeName } from './format'
@@ -49,16 +51,21 @@
   // A click selects and a double click opens. A tap on a phone opens.
   function click(entry: Entry, e: MouseEvent) {
     e.stopPropagation()
-    view.selected = entry.path
+    if (e.shiftKey) view.extend(entry.path)
+    else if (e.ctrlKey) view.toggle(entry.path)
+    else view.selected = entry.path
     if (isAndroid) view.open(entry)
   }
 
   function menu(e: MouseEvent, entry?: Entry) {
     e.preventDefault()
     e.stopPropagation()
-    view.selected = entry?.path ?? null
-    showMenu(e, entry ? entryMenu(entry) : folderMenu(view))
+    // A right click on something selected is for all that is.
+    if (!entry || !view.picked.has(entry.path)) view.selected = entry?.path ?? null
+    showMenu(e, !entry ? folderMenu(view) : view.chosen.length > 1 ? chosenMenu(view) : entryMenu(entry))
   }
+
+  const drag = new BoxSelect()
 
   // Keeps the entry picked with the keyboard in sight.
   function follow(selected: boolean) {
@@ -68,8 +75,16 @@
   }
 </script>
 
+{#snippet selecting({ left, top, right, bottom }: Box)}
+  <div class="box" style:left="{left}px" style:top="{top}px" style:width="{right - left}px" style:height="{bottom - top}px"></div>
+{/snippet}
+
 <!-- svelte-ignore a11y_click_events_have_key_events (the keys are handled for the whole window, in App.svelte) -->
-<div class={['list', view.layout]} role="grid" tabindex="-1" bind:clientWidth={width} style:--columns={template} onclick={() => (view.selected = null)} oncontextmenu={(e) => menu(e)}>
+<div class={['list', view.layout]} role="grid" tabindex="-1" aria-multiselectable="true" bind:clientWidth={width} style:--columns={template}
+  onpointerdown={(e) => drag.start(e, e.currentTarget, view)}
+  onclick={(e) => e.ctrlKey || e.shiftKey || (view.selected = null)}
+  oncontextmenu={(e) => menu(e)}
+>
   {#if view.layout === 'details'}
     <div class="head" role="row">
       {#each columns as column (column)}
@@ -91,10 +106,10 @@
     <div class={['rows', view.from]}>
       {#each view.shown as entry (entry.path)}
         <div
-          class={['row', { selected: view.selected === entry.path, hidden: entry.hidden }]}
+          class={['row', { selected: view.picked.has(entry.path), hidden: entry.hidden }]}
           role="row"
           tabindex="-1"
-          aria-selected={view.selected === entry.path}
+          aria-selected={view.picked.has(entry.path)}
           title={view.layout === 'grid' ? entry.name : undefined}
           {@attach follow(view.selected === entry.path)}
           onclick={(e) => click(entry, e)}
@@ -125,6 +140,10 @@
     </div>
   {/key}
 
+  {#if drag.box}
+    {@render selecting(drag.box)}
+  {/if}
+
   {#if !view.loading && !view.error && !view.shown.length}
     <p>{view.query ? 'No items match your search.' : 'This folder is empty.'}</p>
   {/if}
@@ -132,10 +151,18 @@
 
 <style>
   .list {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow: auto;
     outline: none;
+  }
+  .box {
+    position: absolute;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    pointer-events: none;
   }
   .head,
   .details .row {

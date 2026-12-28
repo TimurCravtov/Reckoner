@@ -40,17 +40,22 @@
     } else if (access && !explorer.panes.some((pane) => pane.view.renaming)) explorer.refresh(false)
   }
 
+  const deletingName = $derived(actions.deleting?.length === 1 ? actions.deleting[0]!.name : `${actions.deleting?.length} items`)
+
   /** Moves the selection; in the grid, up and down go a whole line. */
-  function step(key: string) {
+  function step(key: string, extend: boolean) {
     const view = explorer.active
     if (!view) return
     const list = view.shown
     const tiles = [...document.querySelectorAll<HTMLElement>('.pane.active .rows > [role=row]')]
     const line = view.layout === 'grid' ? tiles.filter((t) => t.offsetTop === tiles[0]?.offsetTop).length : 1
-    const at = list.findIndex((e) => e.path === view.selected)
+    const from = view.selected ?? view.chosen.at(-1)?.path
+    const at = list.findIndex((e) => e.path === from)
     const by: Record<string, number> = { ArrowUp: -line, ArrowDown: line, ArrowLeft: -1, ArrowRight: 1, Home: -list.length, End: list.length }
     const next = at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + by[key]!))
-    view.selected = list[next]?.path ?? null
+    const path = list[next]?.path ?? null
+    if (extend && path) view.extend(path)
+    else view.selected = path
   }
 
   function shortcut(e: KeyboardEvent): (() => unknown) | undefined {
@@ -68,6 +73,7 @@
         t: () => explorer.openTab(),
         w: () => explorer.closeTab(view.id),
         Tab: () => explorer.step(e.shiftKey ? -1 : 1),
+        a: () => view.pickAll(),
         l: address,
         f: search,
         r: () => explorer.refresh(),
@@ -81,7 +87,7 @@
     if (key === 'Escape') return () => (view.selected = null)
     // A button that has the focus is pressed by Enter itself.
     if (key === 'Enter' && !(e.target instanceof HTMLButtonElement)) return () => view.selection && view.open(view.selection)
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return () => step(key)
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return () => step(key, e.shiftKey)
   }
 
   function keydown(e: KeyboardEvent) {
@@ -135,7 +141,7 @@
 {#if actions.deleting}
   <Dialog
     title={isAndroid ? 'Delete for good?' : 'Move to the recycle bin?'}
-    text={isAndroid ? `${actions.deleting.name} cannot be brought back.` : actions.deleting.name}
+    text={isAndroid ? `${deletingName} cannot be brought back.` : deletingName}
     confirm="Delete"
     onconfirm={confirmDelete}
     oncancel={() => (actions.deleting = null)}

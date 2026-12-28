@@ -70,7 +70,8 @@ export function startTabDrag(down: PointerEvent, id: number, name: string) {
     ['pointermove', move],
     ['pointerup', () => end($state.snapshot(tabDrag.drop) as Drop | null)],
     ['pointercancel', () => end(null)],
-    ['blur', () => end(null)],
+    // Of the window only: things in the page lose the focus too, as when the button goes down.
+    ['blur', (e: FocusEvent) => e.target === window && end(null)],
     ['keydown', (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !tabDrag.id) return
       e.stopPropagation()

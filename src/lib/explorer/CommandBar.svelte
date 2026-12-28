@@ -18,7 +18,7 @@
   </button>
   <span class="line"></span>
   <button title="Rename (F2)" aria-label="Rename" disabled={!view.selection} onclick={() => startRename()}><Icon name="rename" size={18} /></button>
-  <button title="Delete (Del)" aria-label="Delete" disabled={!view.selection} onclick={() => askDelete()}><Icon name="delete" size={18} /></button>
+  <button title="Delete (Del)" aria-label="Delete" disabled={!view.chosen.length} onclick={() => askDelete()}><Icon name="delete" size={18} /></button>
   <span class="line"></span>
   <button onclick={(e) => drop(e, sortMenu(view))}><Icon name="sort" size={18} /> <span class="word">Sort</span> <Icon name="chevronDown" size={12} /></button>
   <button onclick={(e) => drop(e, viewMenu(view))}><Icon name="view" size={18} /> <span class="word">View</span> <Icon name="chevronDown" size={12} /></button>

@@ -3,6 +3,7 @@ import { listDir, openFile, type Entry } from '../backend/files'
 import { settings } from '../settings/settings.svelte'
 import { folderSizes } from './folderSizes.svelte'
 import { parent } from './paths'
+import { span, toggled } from './picking'
 import { HOME } from './places'
 import { sortEntries, type SortKey } from './sort'
 
@@ -11,7 +12,12 @@ export class View {
   history = $state<string[]>([])
   at = $state(0)
   entries = $state.raw<Entry[]>([])
-  selected = $state<string | null>(null)
+  /** The paths of all that is selected. */
+  picked = $state.raw<ReadonlySet<string>>(new Set())
+  /** The one selected last, which the arrow keys go on from. */
+  #lead = $state<string | null>(null)
+  /** Where a range made with Shift starts. */
+  #anchor: string | null = null
   renaming = $state<string | null>(null)
   query = $state('')
   error = $state('')
@@ -37,7 +43,44 @@ export class View {
     return sortEntries(sized, 'size', this.ascending)
   })
 
-  selection = $derived(this.shown.find((e) => e.path === this.selected))
+  /** What is selected and in sight, so that nothing is done to a file nobody sees. */
+  chosen = $derived(this.shown.filter((e) => this.picked.has(e.path)))
+  /** The entry selected, if it is the only one. */
+  selection = $derived(this.chosen.length === 1 ? this.chosen[0] : undefined)
+
+  get selected() {
+    return this.#lead
+  }
+
+  /** Selects this one alone, or nothing. */
+  set selected(path: string | null) {
+    this.picked = new Set(path === null ? [] : [path])
+    this.#lead = this.#anchor = path
+  }
+
+  /** Selects just these. */
+  pick(paths: Iterable<string>) {
+    this.picked = new Set(paths)
+    this.#lead = null
+    this.#anchor = this.chosen[0]?.path ?? null
+  }
+
+  pickAll() {
+    this.pick(this.shown.map((e) => e.path))
+  }
+
+  /** Ctrl + click: one more, or one less. */
+  toggle(path: string) {
+    this.picked = toggled(this.picked, path)
+    this.#lead = this.#anchor = path
+  }
+
+  /** Shift + click: all from where the selection began. */
+  extend(path: string) {
+    this.picked = new Set(span(this.shown.map((e) => e.path), this.#anchor, path))
+    this.#anchor ??= path
+    this.#lead = path
+  }
 
   #request = 0
   #loaded = ''

@@ -7,26 +7,38 @@
   let { view }: { view: View } = $props()
 
   const count = $derived(view.shown.length)
-  const selected = $derived(view.selection)
-  const folder = $derived(selected?.isDir ? folderSizes.known.get(selected.path) : undefined)
+  const chosen = $derived(view.chosen)
+  const folders = $derived(chosen.filter((e) => e.isDir))
 
   $effect(() => {
-    if (selected?.isDir) return folderSizes.want(selected.path)
+    const stops = folders.map((e) => folderSizes.want(e.path))
+    return () => stops.forEach((stop) => stop())
   })
 
-  function details() {
-    if (!selected) return ''
-    if (!selected.isDir) return size(selected.size)
-    if (!folder) return 'counting…'
-    return `${folderSizes.text(selected.path)} · ${folder.files.toLocaleString()} ${folder.files === 1 ? 'file' : 'files'}`
-  }
+  const total = $derived.by(() => {
+    const sum = { bytes: 0, files: 0, skipped: 0 }
+    for (const entry of chosen) {
+      const counted = entry.isDir ? folderSizes.known.get(entry.path) : { bytes: entry.size, files: 1, skipped: 0 }
+      if (!counted) return null
+      sum.bytes += counted.bytes
+      sum.files += counted.files
+      sum.skipped += counted.skipped
+    }
+    return sum
+  })
+
+  const details = $derived.by(() => {
+    if (!total) return 'counting…'
+    const room = size(total.bytes) + (total.skipped ? '+' : '')
+    return folders.length ? `${room} · ${total.files.toLocaleString()} ${total.files === 1 ? 'file' : 'files'}` : room
+  })
 </script>
 
 <footer>
   <span>{view.loading ? 'Loading…' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
-  {#if selected}
+  {#if chosen.length}
     <span class="line"></span>
-    <span title={folder?.skipped ? `At least: ${folder.skipped} folders inside could not be read` : undefined}>1 item selected · {details()}</span>
+    <span title={total?.skipped ? `At least: ${total.skipped} folders inside could not be read` : undefined}>{chosen.length} {chosen.length === 1 ? 'item' : 'items'} selected · {details}</span>
   {/if}
   <span class="space"></span>
   <button title="Details" aria-label="Details view" aria-pressed={view.layout === 'details'} onclick={() => view.show('details')}><Icon name="view" size={14} /></button>
