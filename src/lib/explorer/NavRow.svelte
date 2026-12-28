@@ -3,13 +3,13 @@
   import Icon from '../ui/Icon.svelte'
   import { time } from '../ui/motion'
   import { explorer } from './explorer.svelte'
-  import { crumbs, parent } from './paths'
+  import { crumbs } from './paths'
+  import { HOME } from './places'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
 
-  const up = $derived(parent(view.path))
-  const trail = $derived(crumbs(view.path))
+  const trail = $derived(view.path === HOME ? [] : crumbs(view.path))
   let way = $state<HTMLElement>()
   let width = $state(0)
   let cut = $state(false)
@@ -47,15 +47,16 @@
 <div class="row">
   <button class="back" title="Back (Alt+Left)" aria-label="Back" disabled={!view.at} onclick={() => view.back()}><Icon name="back" /></button>
   <button class="forward" title="Forward (Alt+Right)" aria-label="Forward" disabled={view.at >= view.history.length - 1} onclick={() => view.forward()}><Icon name="forward" /></button>
-  <button class="up" title="Up (Alt+Up)" aria-label="Up" disabled={!up} onclick={() => up && view.go(up)}><Icon name="up" /></button>
+  <button class="up" title="Up (Alt+Up)" aria-label="Up" disabled={view.above === null} onclick={() => view.up()}><Icon name="up" /></button>
   <button class="refresh" title="Refresh (F5)" aria-label="Refresh" onclick={refresh}><Icon name="refresh" /></button>
 
   <div class="field address">
     {#if view.typed !== null}
       <input aria-label="Address" spellcheck="false" bind:value={view.typed} {@attach focused} onkeydown={submit} onblur={() => (view.typed = null)} />
     {:else}
-      <span class="start"><FileIcon kind="computer" /></span>
+      <button class="start" title="Home" aria-label="Home" onclick={() => view.go(HOME)}><FileIcon kind="home" /></button>
       <div class={['way', { cut }]} bind:this={way} bind:clientWidth={width}>
+        {#if view.path === HOME}<span class="here">Home</span>{/if}
         {#each trail as crumb (crumb.path)}
           <span class="between"><Icon name="chevron" size={12} /></span>
           <button onclick={() => view.go(crumb.path)}>{crumb.name}</button>
@@ -65,16 +66,18 @@
     {/if}
   </div>
 
-  <div class="field search">
-    <input
-      bind:value={view.query}
-      aria-label="Search this folder"
-      placeholder="Search {trail.at(-1)?.name ?? ''}"
-      spellcheck="false"
-      onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
-    />
-    <Icon name="search" size={14} />
-  </div>
+  {#if view.path !== HOME}
+    <div class="field search">
+      <input
+        bind:value={view.query}
+        aria-label="Search this folder"
+        placeholder="Search {trail.at(-1)?.name ?? ''}"
+        spellcheck="false"
+        onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
+      />
+      <Icon name="search" size={14} />
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -151,7 +154,12 @@
     mask-image: linear-gradient(90deg, transparent, #000 28px);
   }
   .start {
-    padding: 0 2px 0 10px;
+    height: 24px;
+    margin-left: 4px;
+    place-items: center;
+  }
+  .here {
+    padding: 0 4px;
   }
   .way button {
     flex: none;

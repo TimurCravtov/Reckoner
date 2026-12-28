@@ -12,6 +12,8 @@ const defaults = {
   ascending: true,
   columns: ['name', 'modified', 'type', 'size'] as Column[],
   navWidth: 200,
+  /** The folders opened last, the newest first. */
+  recent: [] as string[],
 }
 
 function load(): Partial<typeof defaults> {

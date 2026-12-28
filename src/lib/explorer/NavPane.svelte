@@ -1,17 +1,11 @@
 <script lang="ts">
-  import type { Place } from '../backend/files'
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
+  import { HOME, isDrive, kindOf, labelOf } from './places'
 
-  let { places }: { places: Place[] } = $props()
-
-  const KINDS: Record<string, Kind> = { Home: 'home', Desktop: 'desktop', Documents: 'documents', Downloads: 'downloads', Pictures: 'pictures', Computer: 'computer' }
-  const isDrive = (place: Place) => /^[A-Z]:$/.test(place.name)
-
-  const home = $derived(places[0])
-  const folders = $derived(places.slice(1).filter((p) => !isDrive(p)))
-  const drives = $derived(places.filter(isDrive))
+  const folders = $derived(explorer.places.filter((p) => !isDrive(p)))
+  const drives = $derived(explorer.places.filter(isDrive))
 </script>
 
 {#snippet row(path: string, label: string, kind: Kind)}
@@ -37,18 +31,16 @@
 {/snippet}
 
 <nav aria-label="Places">
-  {#if home}
-    {@render row(home.path, home.name, 'home')}
-    <hr />
-  {/if}
+  {@render row(HOME, 'Home', 'home')}
+  <hr />
   {#each folders as place (place.path)}
-    {@render row(place.path, place.name, KINDS[place.name] ?? 'folder')}
+    {@render row(place.path, labelOf(place), kindOf(place))}
   {/each}
   {#if drives.length}
     <hr />
     <h2><FileIcon kind="computer" /> <span>This PC</span></h2>
     {#each drives as drive (drive.path)}
-      <div class="inner">{@render row(drive.path, `Drive (${drive.name})`, 'drive')}</div>
+      <div class="inner">{@render row(drive.path, labelOf(drive), 'drive')}</div>
     {/each}
   {/if}
 </nav>

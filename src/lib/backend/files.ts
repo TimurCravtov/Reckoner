@@ -20,6 +20,12 @@ export const listDir = (path: string) => invoke<Entry[]>('list_dir', { path })
 export const createFolder = (dir: string, name: string) => invoke<void>('create_folder', { dir, name })
 export const renameEntry = (path: string, name: string) => invoke<void>('rename_entry', { path, name })
 export const deleteEntry = (path: string) => invoke<void>('delete_entry', { path })
+export interface Space {
+  total: number
+  free: number
+}
+
+export const driveSpace = (path: string) => invoke<Space>('drive_space', { path })
 export const places = () => invoke<Place[]>('places')
 
 export async function openFile(path: string) {

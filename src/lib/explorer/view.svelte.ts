@@ -1,6 +1,8 @@
 // One tab: where it has been, and the folder it shows.
 import { listDir, openFile, type Entry } from '../backend/files'
 import { settings } from '../settings/settings.svelte'
+import { parent } from './paths'
+import { HOME } from './places'
 import { sortEntries, type SortKey } from './sort'
 
 export class View {
@@ -78,6 +80,13 @@ export class View {
     return this.load()
   }
 
+  /** The folder this one is in; from a drive, the main page; from there, nothing. */
+  above = $derived(this.path === HOME ? null : (parent(this.path) ?? HOME))
+
+  up() {
+    if (this.above !== null) return this.go(this.above)
+  }
+
   async open(entry: Entry) {
     if (entry.isDir) return this.go(entry.path)
     await this.run(() => openFile(entry.path))
@@ -107,13 +116,16 @@ export class View {
       this.query = ''
     }
     this.error = ''
-    this.loading = true
+    this.loading = path !== HOME
+    if (path === HOME) return
     try {
       const entries = await listDir(path)
       // A slow folder may answer after the next one was opened.
       if (request !== this.#request) return
       this.entries = entries
-      if (another) this.arrivals++
+      if (!another) return
+      this.arrivals++
+      settings.recent = [path, ...settings.recent.filter((p) => p !== path)].slice(0, 8)
     } catch (e) {
       if (request === this.#request) {
         this.entries = []

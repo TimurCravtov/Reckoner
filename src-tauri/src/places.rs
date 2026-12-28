@@ -47,3 +47,28 @@ pub fn places() -> Vec<Place> {
     ];
     folders.into_iter().filter_map(|(name, folder)| place(name, std::path::Path::new(ROOT).join(folder))).collect()
 }
+
+#[derive(Serialize)]
+pub struct Space {
+    total: u64,
+    /// What this person can still use of it.
+    free: u64,
+}
+
+fn space(path: &str) -> std::io::Result<Space> {
+    Ok(Space { total: fs4::total_space(path)?, free: fs4::available_space(path)? })
+}
+
+#[tauri::command(async)]
+pub fn drive_space(path: String) -> Result<Space, String> {
+    space(&path).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_drive_has_no_more_free_than_in_all() {
+        let space = super::space(&std::env::temp_dir().to_string_lossy()).unwrap();
+        assert!(space.total > 0 && space.free <= space.total);
+    }
+}

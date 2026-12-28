@@ -25,7 +25,7 @@ const select = (view: View, name: string) => {
 
 export async function newFolder() {
   const view = explorer.active
-  if (!view) return
+  if (!view?.path) return
   const dir = view.path
   const name = freeName('New folder', view.entries.map((e) => e.name))
   if (!(await view.run(() => createFolder(dir, name)))) return

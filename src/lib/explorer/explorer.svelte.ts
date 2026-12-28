@@ -1,11 +1,11 @@
 // The tabs, and the panes they are in.
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import type { Place } from '../backend/files'
 import * as screen from './panes'
+import { HOME } from './places'
 import { View } from './view.svelte'
 
 class Explorer {
-  /** The folder a new tab opens. */
-  home = $state('')
+  places = $state.raw<Place[]>([])
   #views = $state.raw<View[]>([])
   #screen = $state.raw<screen.Screen>(screen.EMPTY)
   #ids = 0
@@ -33,7 +33,7 @@ class Explorer {
     for (const { shown } of next.panes) if (!before.includes(shown)) this.#view(shown).load()
   }
 
-  openTab(path = this.home) {
+  openTab(path = HOME) {
     const view = new View(++this.#ids, path)
     this.#views = [...this.#views, view]
     this.#show(screen.add(this.#screen, view.id))
@@ -55,7 +55,11 @@ class Explorer {
   }
 
   closeTab(id: number) {
-    if (this.#views.length === 1) return getCurrentWindow().close()
+    // The last one makes way for the main page. That one stays.
+    if (this.#views.length === 1) {
+      if (this.#view(id).path === HOME) return
+      this.openTab()
+    }
     this.#show(screen.close(this.#screen, id))
     this.#views = this.#views.filter((v) => v.id !== id)
   }

@@ -12,6 +12,7 @@ pub fn run() {
             files::delete_entry,
             files::open_file,
             places::places,
+            places::drive_space,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Reckoner");

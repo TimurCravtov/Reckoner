@@ -1,12 +1,15 @@
 <script lang="ts">
   // One pane is complete: its tabs, its address, its buttons and its list. All of them are for the folder below them.
-  import { slide } from 'svelte/transition'
+  import { cubicOut } from 'svelte/easing'
+  import { fly, slide } from 'svelte/transition'
   import { isAndroid } from '../platform/platform'
-  import { grow, pop, time } from '../ui/motion'
+  import { pop, time } from '../ui/motion'
   import CommandBar from './CommandBar.svelte'
   import { explorer } from './explorer.svelte'
   import FileList from './FileList.svelte'
   import NavRow from './NavRow.svelte'
+  import { HOME } from './places'
+  import StartPage from './StartPage.svelte'
   import StatusBar from './StatusBar.svelte'
   import TabStrip from './TabStrip.svelte'
   import { tabDrag } from './tabDrag.svelte'
@@ -30,16 +33,21 @@
   const use = () => active || explorer.pick(view.id)
 </script>
 
+<!-- It has its full width at once and only slides in: a width that grew would shake the icons beside it. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class={['pane', { active, split }]} data-pane={index} transition:grow|global onpointerdowncapture={use} onfocusin={use}>
+<section class={['pane', { active, split }]} data-pane={index} in:fly|global={{ x: split ? 60 : 0, duration: time(240), easing: cubicOut }} onpointerdowncapture={use} onfocusin={use}>
   <TabStrip pane={index} {tabs} shown={view} {split} corner={corner && !isAndroid} />
   <div class="body">
     {#key view.id}
       <NavRow {view} />
-      <CommandBar {view} />
+      {#if view.path !== HOME}<CommandBar {view} />{/if}
       {#if view.error}<p role="alert" transition:slide={{ duration: time(160) }}>{view.error}</p>{/if}
-      <FileList {view} />
-      <StatusBar {view} />
+      {#if view.path === HOME}
+        <StartPage {view} />
+      {:else}
+        <FileList {view} />
+        <StatusBar {view} />
+      {/if}
     {/key}
     {#if zone}<div class={['zone', zone]} transition:pop></div>{/if}
   </div>

@@ -239,7 +239,8 @@
   }
   .grid .rows {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    /* Of one width, so that they keep still while the window or a pane is resized. */
+    grid-template-columns: repeat(auto-fill, 112px);
     gap: 6px;
     padding: 10px;
   }

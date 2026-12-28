@@ -8,7 +8,7 @@
   import { grow, time } from '../ui/motion'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { crumbs } from './paths'
+  import { HOME, nameOf } from './places'
   import { startTabDrag, tabDrag } from './tabDrag.svelte'
   import type { View } from './view.svelte'
 
@@ -25,7 +25,7 @@
   let { tabs, shown, pane, split, corner }: Props = $props()
 
   const alone = $derived(split && tabs.length === 1)
-  const name = (tab: View) => crumbs(tab.path).at(-1)!.name
+  const name = (tab: View) => nameOf(tab.path)
 
   /** Where a dragged tab would come in this line, if it is over it. */
   const mark = $derived(tabDrag.drop && 'at' in tabDrag.drop && tabDrag.drop.pane === pane ? tabDrag.drop.at : -1)
@@ -94,11 +94,11 @@
         <button
           class="name"
           role="tab"
-          title={`${tab.path}\nAlt + click: ${alone ? 'leave split view' : 'split view'}`}
+          title={`${tab.path || 'Home'}\nAlt + click: ${alone ? 'leave split view' : 'split view'}`}
           aria-selected={tab === shown}
           onclick={(e) => (e.altKey ? explorer.toggleSplit(tab.id) : explorer.pick(tab.id))}
         >
-          <FileIcon kind="folder" />
+          <FileIcon kind={tab.path === HOME ? 'home' : 'folder'} />
           <span>{name(tab)}</span>
         </button>
         <button class="small shut" title="Close tab" aria-label="Close tab" onclick={() => explorer.closeTab(tab.id)}><Icon name="close" size={14} /></button>

@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import logo from './assets/logo.svg'
-  import { places as loadPlaces, type Place } from './lib/backend/files'
+  import { places } from './lib/backend/files'
   import { actions, askDelete, confirmDelete, newFolder, startRename } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
   import Pane from './lib/explorer/Pane.svelte'
   import TabGhost from './lib/explorer/TabGhost.svelte'
-  import { parent } from './lib/explorer/paths'
   import { android } from './lib/platform/android'
   import { isAndroid } from './lib/platform/platform'
   import { settings } from './lib/settings/settings.svelte'
@@ -16,16 +15,13 @@
   import Splitter from './lib/ui/Splitter.svelte'
   import WindowButtons from './lib/ui/WindowButtons.svelte'
 
-  let places = $state<Place[]>([])
   let access = $state(android?.hasAccess() ?? true)
   let failed = $state('')
 
   async function start() {
+    explorer.openTab()
     try {
-      places = await loadPlaces()
-      if (!places[0]) return
-      explorer.home = places[0].path
-      explorer.openTab()
+      explorer.places = await places()
     } catch (e) {
       failed = String(e)
     }
@@ -64,8 +60,7 @@
     const search = () => document.querySelector<HTMLInputElement>('.pane.active .search input')?.focus()
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
     if (e.altKey) {
-      const up = () => parent(view.path) && view.go(parent(view.path)!)
-      return { ArrowLeft: () => view.back(), ArrowRight: () => view.forward(), ArrowUp: up, d: address }[key]
+      return { ArrowLeft: () => view.back(), ArrowRight: () => view.forward(), ArrowUp: () => view.up(), d: address }[key]
     }
     if (e.ctrlKey && e.shiftKey && key === 'n') return newFolder
     if (e.ctrlKey) {
@@ -119,7 +114,7 @@
   <div class="window">
     <aside style:width="{settings.navWidth}px">
       <div class="brand" data-tauri-drag-region><img src={logo} alt="" /> Reckoner</div>
-      <NavPane {places} />
+      <NavPane />
     </aside>
     <Splitter width={settings.navWidth} side="left" onresize={(width) => (settings.navWidth = width)} />
     <main>

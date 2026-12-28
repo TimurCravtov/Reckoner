@@ -17,7 +17,7 @@ export const pop = (_: Element, { duration = 140 } = {}) => ({
 export const grow = (_: Element, { basis = 0, least = 0 } = {}) => ({
   duration: time(200),
   easing: cubicOut,
-  css: (t: number) => `opacity: ${t}; ${basis ? `flex-basis: ${t * basis}px` : `flex-grow: ${t}`}; min-width: ${t * least}px; overflow: hidden`,
+  css: (t: number) => `opacity: ${t}; flex-basis: ${t * basis}px; min-width: ${t * least}px; overflow: hidden`,
 })
 
 /** Changes the whole look at once, from one picture to the next. */
