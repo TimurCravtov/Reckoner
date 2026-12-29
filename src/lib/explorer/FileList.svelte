@@ -59,9 +59,15 @@
     for (const entry of view.shown) if (!entry.isDir) apps.want(entry.name)
   })
 
+  /** The entry that the first of several quick clicks was on. */
+  let clicked = ''
+
   // A click selects and a double click opens. A tap on a phone opens.
   function click(entry: Entry, e: MouseEvent) {
     e.stopPropagation()
+    if (e.detail <= 1) clicked = entry.path
+    // The first click opened this folder, and the next one was not meant for what has come up under the pointer.
+    if (clicked !== entry.path) return
     if (e.shiftKey) view.extend(entry.path)
     else if (e.ctrlKey) view.toggle(entry.path)
     else {
@@ -158,7 +164,7 @@
           title={view.finding ? entry.path : view.layout === 'grid' ? entry.name : undefined}
           {@attach follow(view.selected === entry.path)}
           onclick={(e) => click(entry, e)}
-          ondblclick={() => (preview.cancel(), view.open(entry))}
+          ondblclick={() => clicked === entry.path && (preview.cancel(), view.open(entry))}
           animate:flip={slide}
           onmousedown={(e) => e.button === 1 && e.preventDefault()}
           onauxclick={(e) => e.button === 1 && (entry.isDir || (isZip(entry) && !view.zip)) && explorer.openTab(entry.path)}
