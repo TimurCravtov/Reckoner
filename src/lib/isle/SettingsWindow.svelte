@@ -2,11 +2,14 @@
   // The window with the island's settings. The island itself follows at once, wherever it is.
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
+  import { flip } from 'svelte/animate'
   import { turnIsle } from '../backend/isle'
   import Switch from '../settings/Switch.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { moved, reorder } from '../ui/reorder'
   import { holdEditing, restyle, style } from './chosen.svelte'
-  import { inkOn, LIMITS, USUAL } from './style'
+  import { inkOn, LIMITS, tabsOf, USUAL, type Tab } from './style'
+  import { TAB } from './tabs'
   import { followIsland, island } from './there.svelte'
 
   const BACKGROUNDS = [USUAL.background, '#141414', '#262626', '#101a26', '#12211a', '#241318', '#1d1530', '#f2f2f2']
@@ -31,7 +34,10 @@
   onMount(followIsland)
   onMount(holdEditing)
 
-  const usual = $derived((Object.keys(USUAL) as (keyof typeof USUAL)[]).every((key) => style[key] === USUAL[key]))
+  const usual = $derived((Object.keys(USUAL) as (keyof typeof USUAL)[]).every((key) => String(style[key]) === String(USUAL[key])))
+
+  const move = (from: number, to: number) => restyle({ tabs: moved(style.tabs, from, to) })
+  const toggle = (tab: Tab) => restyle({ hidden: style.hidden.includes(tab) ? style.hidden.filter((t) => t !== tab) : [...style.hidden, tab] })
 </script>
 
 <svelte:window onstorage={follow} onkeydown={(e) => e.key === 'Escape' && win.close()} oncontextmenu={(e) => e.preventDefault()} />
@@ -78,6 +84,20 @@
   {#if island.on !== null}
     <Switch label="Show the island" note="Drag it to any edge of any screen" on={island.on} onclick={() => turnIsle(!island.on)} />
   {/if}
+
+  <h2>Tabs</h2>
+  <p>It opens on the first one. Drag them, or use the arrows, to change their order.</p>
+  {#each style.tabs as tab, at (tab)}
+    {const on = $derived(!style.hidden.includes(tab))}
+    <div class="tab" {@attach reorder('isle-tab', at, move)} animate:flip={{ duration: animations ? 220 : 0 }}>
+      <svg viewBox="0 0 24 24"><path d={TAB[tab].icon} /></svg>
+      <Switch label={TAB[tab].name} note={TAB[tab].note} {on} disabled={on && tabsOf(style).length === 1} onclick={() => toggle(tab)} />
+      <span class="arrows">
+        <button title="Move up" aria-label="Move {TAB[tab].name} up" disabled={!at} onclick={() => move(at, at - 1)}><Icon name="chevronUp" size={13} /></button>
+        <button title="Move down" aria-label="Move {TAB[tab].name} down" disabled={at === style.tabs.length - 1} onclick={() => move(at, at + 1)}><Icon name="chevronDown" size={13} /></button>
+      </span>
+    </div>
+  {/each}
 
   <h2>Background</h2>
   {@render colours('background', 'Background colour', 'Text turns dark on a light one', BACKGROUNDS)}
@@ -153,6 +173,55 @@
     margin: 16px 0 6px;
     font-size: 13px;
     font-weight: 600;
+  }
+  p {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 0 6px 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    cursor: grab;
+  }
+  .tab:global([data-over]) {
+    border-color: var(--accent);
+  }
+  .tab > svg {
+    flex: none;
+    width: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+  /* The switch is a box of its own elsewhere. */
+  .tab > :global(button) {
+    margin: 0;
+    border: none;
+    background: none;
+  }
+  .arrows {
+    display: grid;
+    flex: none;
+  }
+  .arrows button {
+    display: grid;
+    width: 24px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: none;
+    place-items: center;
+  }
+  .arrows button:enabled:hover {
+    background: var(--hover);
   }
   .box {
     display: grid;

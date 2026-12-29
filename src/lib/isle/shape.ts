@@ -1,6 +1,8 @@
 // How big the island is, where it sticks, and how it says things. Nothing here knows about the page, so it can be
 // tested on its own. Places are measured from the corner of the part of the screen that is free for windows.
 
+import type { Tab } from './style'
+
 export interface Size {
   width: number
   height: number
@@ -15,7 +17,7 @@ export interface Spot {
 }
 
 /** What it shows while it is open: one of its tabs, or a list to choose from. */
-export type Page = 'home' | 'controls' | 'scripts' | 'apps' | 'outputs'
+export type Page = Tab | 'apps' | 'outputs'
 
 export interface Mood {
   open: boolean

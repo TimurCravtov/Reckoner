@@ -11,11 +11,13 @@
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
   import { onEditing, style } from './chosen.svelte'
+  import Calendar from './Calendar.svelte'
   import Controls from './Controls.svelte'
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
   import { DROP, lies, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
-  import { brightnessOf, dimFor, inkOn, partsOf } from './style'
+  import { brightnessOf, dimFor, inkOn, partsOf, tabsOf } from './style'
+  import { TAB } from './tabs'
 
   const build = $derived<Build>({ scale: style.size / 100, apps: style.apps, date: style.date })
   /** Which way it goes when it collapses: to its side. */
@@ -29,7 +31,8 @@
   let played = $state(0)
   let cover = $state('')
   let open = $state(false)
-  let page = $state<Page>('home')
+  const tabs = $derived(tabsOf(style))
+  let page = $state<Page>(tabsOf(style)[0]!)
   let peeking = $state(false)
   let now = $state(new Date())
   /** Closed, it shows the time again once the music has been paused for a while. */
@@ -224,7 +227,7 @@
       from.setPointerCapture(down.pointerId)
       clearTimeout(leaving)
       open = peeking = false
-      page = 'home'
+      page = tabs[0]!
       drop = touching(spot, area, build)
       speed = { x: 0, y: 0 }
       phase = 'held'
@@ -290,7 +293,7 @@
     }
     music = next
     if (next?.playing) played = Date.now()
-    if (open && page !== 'home') await readDevice()
+    if (open && onDevice) await readDevice()
   }
 
   async function readDevice() {
@@ -300,8 +303,13 @@
   function turn(to: Page) {
     page = to
     failed = ''
-    if (to !== 'home') readDevice()
   }
+
+  const onDevice = $derived(page === 'controls' || page === 'outputs')
+  $effect(() => {
+    if (open && onDevice) untrack(readDevice)
+  })
+  const battery = $derived(device?.battery == null ? '' : `Battery ${device.battery}%${device.charging ? ', plugged in' : ''}`)
 
   const busy = new Set<Control>()
   /** A slider asks faster than Windows answers, so only the last of what it asked meanwhile is sent. */
@@ -406,12 +414,22 @@
     if (!editing || phase !== 'stuck') return
     clearTimeout(leaving)
     open = !glimpse
-    if (glimpse) page = 'home'
+    if (glimpse) page = untrack(() => tabs[0]!)
+  })
+
+  let before = tabsOf(style)
+  $effect(() => {
+    const added = tabs.find((tab) => !before.includes(tab))
+    before = tabs
+    untrack(() => {
+      if (added && editing) turn(added)
+      else if (style.hidden.some((tab) => tab === page)) turn(tabs[0]!)
+    })
   })
 
   function settle() {
     openIsleSettings()
-    if (!editing) present(open ? page : 'home', 3000)
+    if (!editing) present(open ? page : tabs[0]!, 3000)
   }
 
   let leaving = 0
@@ -422,7 +440,7 @@
   }
   function shut() {
     open = false
-    page = 'home'
+    page = tabs[0]!
     failed = ''
   }
 
@@ -568,6 +586,8 @@
     {:else}
       {#if page === 'controls'}
         {#if device}<Controls {device} {wishes} onset={set} onoutputs={() => turn('outputs')} onsettings={(what) => attempt(openSettings(what), shut)} />{/if}
+      {:else if page === 'calendar'}
+        <Calendar {now} {open} />
       {:else if page === 'scripts'}
         <Scripts paths={scripts} onrun={(path) => attempt(runScript(path), shut)} onremove={(path) => keepScripts(scripts.filter((p) => p !== path))} onadd={addScripts} />
       {:else}
@@ -585,14 +605,17 @@
         </div>
       {/if}
       <footer>
-        <div class="tabs" role="tablist">
-          <button role="tab" title="Music and apps" aria-label="Music and apps" aria-selected={page === 'home'} onclick={() => turn('home')}><svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" /></svg></button>
-          <button role="tab" title="Wi-Fi, Bluetooth, sound" aria-label="Controls" aria-selected={page === 'controls'} onclick={() => turn('controls')}><svg viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8M15 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM9 13.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
-          <button role="tab" title="Your scripts" aria-label="Scripts" aria-selected={page === 'scripts'} onclick={() => turn('scripts')}><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 17.5H19" /></svg></button>
+        <div class={['tabs', { alone: tabs.length < 2 }]} role="tablist">
+          {#each tabs as tab (tab)}
+            <button role="tab" title={TAB[tab].name} aria-label={TAB[tab].name} aria-selected={page === tab} onclick={() => turn(tab)}><svg viewBox="0 0 24 24"><path d={TAB[tab].icon} /></svg></button>
+          {/each}
         </div>
-        <span role="status" title={failed || day}>{failed || (page === 'controls' ? (device?.battery == null ? '' : device.charging ? `${device.battery}%, plugged in` : `Battery ${device.battery}%`) : page === 'home' && music ? time : '')}</span>
-        <button class="pill fold" title="Island settings" aria-label="Island settings" onclick={settle}><svg class="gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
-        <button class="pill" title="The button beside Reckoner's name brings it back" onclick={() => turnIsle(false)}>Remove</button>
+        <span role="status" title={failed || (page === 'controls' && battery) || day}>{failed || (page === 'controls' ? battery && `${device?.battery}%${device?.charging ? ' ⚡\uFE0E' : ''}` : (page === 'home' && !music) ? '' : time)}</span>
+        <!-- What went wrong needs the room. -->
+        {#if !failed}
+          <button class="pill fold" title="Island settings" aria-label="Island settings" onclick={settle}><svg class="gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
+          <button class="pill" title="The button beside Reckoner's name brings it back" onclick={() => turnIsle(false)}>Remove</button>
+        {/if}
         {@render collapse()}
       </footer>
     {/if}
@@ -1209,9 +1232,12 @@
     border-radius: 12px;
     background: rgb(from var(--ink) r g b / 0.08);
   }
+  .alone {
+    display: none;
+  }
   .tabs button {
     display: grid;
-    width: 27px;
+    width: 26px;
     height: 20px;
     padding: 0;
     border-radius: 10px;

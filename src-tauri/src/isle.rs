@@ -101,6 +101,8 @@ pub fn open_settings(app: &AppHandle) {
         }
         let made = WebviewWindowBuilder::new(&app, SETTINGS, WebviewUrl::default())
             .title("Island settings")
+            // Windows would take the drags of its tabs.
+            .disable_drag_drop_handler()
             .inner_size(420.0, 720.0)
             .min_inner_size(340.0, 320.0)
             .decorations(false)

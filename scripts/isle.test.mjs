@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { along, appName, clock, shapeOf, spotAt, touching, windowFor } from '../src/lib/isle/shape.ts'
-import { brightnessOf, dimFor, inkOn, styleFrom, USUAL } from '../src/lib/isle/style.ts'
+import { daysBetween, daysOf, weekStart } from '../src/lib/isle/month.ts'
+import { brightnessOf, dimFor, inkOn, styleFrom, TABS, tabsOf, USUAL } from '../src/lib/isle/style.ts'
 
 const area = { width: 1920, height: 1032 }
 const BUILDS = [{ scale: 1, apps: 6, date: true }, { scale: 0.8, apps: 0, date: false }, { scale: 1.4, apps: 10, date: true }]
@@ -51,6 +52,39 @@ test('a saved look is taken over, but nothing in it that makes no sense', () => 
   assert.deepEqual(styleFrom({ splash: undefined }), USUAL)
   assert.deepEqual(styleFrom({ transparency: 400, cover: -5, darken: 900, apps: -2, size: 'big', accent: 'red', background: '#12', date: 0 }), { ...USUAL, transparency: 70, cover: 0, darken: 100, apps: 0 })
   assert.deepEqual(styleFrom({ accent: '#FF8800', background: '#F2F2F2', splash: false }), { ...USUAL, accent: '#ff8800', background: '#f2f2f2', splash: false })
+})
+
+test('its tabs keep their order, new ones come last, and one always stays', () => {
+  const tabs = (saved) => tabsOf(styleFrom(saved))
+  assert.deepEqual(tabs({}), [...TABS])
+  assert.deepEqual(tabs({ tabs: ['scripts', 'home', 'controls'] }), ['scripts', 'home', 'controls', 'calendar'])
+  assert.deepEqual(tabs({ tabs: ['calendar', 'calendar', 'nonsense', 7], hidden: ['controls', 'nonsense'] }), ['calendar', 'home', 'scripts'])
+  assert.deepEqual(tabs({ tabs: 'home', hidden: [...TABS] }), [...TABS])
+  assert.deepEqual(tabs({ hidden: ['home', 'controls', 'scripts'] }), ['calendar'])
+})
+
+test('a month is six weeks from the day a week begins with', () => {
+  const told = (year, month, first) => daysOf(year, month, first).map((day) => `${day.getMonth() + 1}/${day.getDate()}`)
+  // December 2026 begins on a Tuesday.
+  assert.deepEqual(told(2026, 11, 1).slice(0, 3), ['11/30', '12/1', '12/2'])
+  assert.deepEqual(told(2026, 11, 0).slice(0, 3), ['11/29', '11/30', '12/1'])
+  // February 2027 on a Monday, with exactly four weeks.
+  assert.equal(told(2027, 1, 1)[0], '2/1')
+  for (let month = -14; month < 30; month++)
+    for (let first = 0; first < 7; first++) {
+      const days = daysOf(2026, month, first)
+      const last = new Date(2026, month + 1, 0).getDate()
+      assert.equal(days[0].getDay(), first)
+      assert.equal(new Set(days.map((day) => day.toDateString())).size, 42)
+      assert.equal(days.filter((day) => day.getMonth() === new Date(2026, month, 1).getMonth()).length, last)
+    }
+})
+
+test('days are counted by the calendar, also when the clocks change', () => {
+  assert.equal(daysBetween(new Date(2026, 11, 29, 23, 59), new Date(2026, 11, 30, 0, 1)), 1)
+  assert.equal(daysBetween(new Date(2026, 0, 1), new Date(2027, 0, 1)), 365)
+  assert.equal(daysBetween(new Date(2026, 2, 30), new Date(2026, 2, 28)), -2)
+  assert.deepEqual(['en-US', 'de-DE', 'ro-MD'].map(weekStart), [0, 1, 1])
 })
 
 test('a bright cover is dimmed, a dark one is left alone', () => {
