@@ -128,7 +128,7 @@
   }
   .words span,
   .time {
-    color: #a3a3a3;
+    color: var(--faint);
   }
   .buttons {
     display: flex;

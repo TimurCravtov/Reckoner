@@ -107,17 +107,19 @@ pub fn set_up(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Reckoner", true, None::<&str>)?;
     let key = CheckMenuItem::with_id(app, "key", "Open with Win + Alt + E", true, stays(app), None::<&str>)?;
     let isle = CheckMenuItem::with_id(app, "isle", "Island", true, wanted(app, ISLE), None::<&str>)?;
+    let look = MenuItem::with_id(app, "look", "Island settings", true, None::<&str>)?;
     app.manage(IsleTick(isle.clone()));
     // The dev app is nothing without its dev server, so it cannot start by itself.
     let starts = CheckMenuItem::with_id(app, "start", "Start with Windows", !cfg!(debug_assertions), app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &isle, &key, &starts, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &isle, &look, &key, &starts, &quit])?;
     let mut tray = TrayIconBuilder::new().tooltip("Reckoner").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
     tray.on_menu_event(move |app, event| match event.id().as_ref() {
         "open" => show(app),
+        "look" => crate::isle::open_settings(app),
         "isle" => turn_isle(app, !wanted(app, ISLE)),
         "key" => {
             let on = !stays(app);

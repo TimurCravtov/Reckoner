@@ -97,6 +97,8 @@ pub fn run() {
             #[cfg(desktop)]
             isle::isle_reckoner,
             #[cfg(desktop)]
+            isle::isle_settings,
+            #[cfg(desktop)]
             isle::isle_turn,
             #[cfg(desktop)]
             isle::isle_is_on,

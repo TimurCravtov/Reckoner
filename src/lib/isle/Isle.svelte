@@ -1,22 +1,23 @@
 <script lang="ts">
   // The island at the edge of the screen: the time, or the music that plays. A click opens it. Dragged, it is a drop of
   // water that sticks to the side it comes near.
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { lookAtDevice, openSettings, setDevice, useOutput, type Control, type Device } from '../backend/device'
   import { openFile } from '../backend/files'
-  import { cover as readCover, look, makeRoom, openReckoner, readArea, shortcuts, turnIsle, type Area, type Music, type Shortcut } from '../backend/isle'
+  import { cover as readCover, look, makeRoom, openIsleSettings, openReckoner, readArea, shortcuts, turnIsle, type Area, type Music, type Shortcut } from '../backend/isle'
   import { pick } from '../backend/pick'
   import { runScript } from '../backend/scripts'
   import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
+  import { style } from './chosen.svelte'
   import Controls from './Controls.svelte'
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
-  import { DROP, lies, shapeOf, sides, spotAt, touching, windowFor, type Page, type Size, type Spot } from './shape'
+  import { DROP, lies, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
+  import { inkOn } from './style'
 
-  /** As many as fit in a line, beside Reckoner and the button that adds more. */
-  const MOST = 6
+  const build = $derived<Build>({ scale: style.size / 100, apps: style.apps, date: style.date })
   /** Which way it goes when it collapses: to its side. */
   const FOLD = { top: 'chevronUp', bottom: 'chevronDown', left: 'chevronLeft', right: 'chevron' } as const
   /** How long the shape takes to settle, a little more than its transition. */
@@ -32,7 +33,7 @@
   let peeking = $state(false)
   let now = $state(new Date())
   /** Closed, it shows the time again once the music has been paused for a while. */
-  const song = $derived(music && (music.playing || now.getTime() - played < PAUSE) ? music : null)
+  const song = $derived(music && style.music && (music.playing || now.getTime() - played < PAUSE) ? music : null)
   let known = $state.raw<{ pinned: Shortcut[]; all: Shortcut[] }>({ pinned: [], all: [] })
   /** The paths of the apps chosen, or null for those of the taskbar. */
   let chosen = $state.raw<string[] | null>(JSON.parse(localStorage.getItem('isle-apps') ?? 'null'))
@@ -43,11 +44,13 @@
   /** What was asked of the computer and is not done yet. */
   let wishes = $state<Partial<Record<Control, number>>>({})
 
-  const apps = $derived.by(() => {
-    if (!chosen) return known.pinned.slice(0, MOST)
+  /** All that were chosen, also when there is room for fewer now. */
+  const lined = $derived.by(() => {
+    if (!chosen) return known.pinned
     const all = [...known.pinned, ...known.all]
     return chosen.flatMap((path) => all.find((app) => app.path === path) ?? [])
   })
+  const apps = $derived(lined.slice(0, style.apps))
   /** For choosing: those already there first, as one pinned to the taskbar need not be in the start menu. */
   const choices = $derived([...apps, ...known.all.filter((app) => !apps.some((a) => a.path === app.path || a.name === app.name))])
 
@@ -76,7 +79,7 @@
   /** Whether the window has all of the screen it belongs on. It does, but for when it goes to another. */
   const full = $derived(area.width > 0 && innerWidth >= area.width - 2 && innerHeight >= area.height - 2)
 
-  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, peeking, music: !!song }, spot.side))
+  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, peeking, music: !!song }, spot.side, build))
   let shape = $state.raw<Size>({ width: 0, height: 0 })
   /** As `shape`, but nothing runs again when it changes. */
   let shapeNow: Size = { width: 0, height: 0 }
@@ -94,8 +97,8 @@
     }
     const most = { width: Math.max(next.width, shapeNow.width), height: Math.max(next.height, shapeNow.height) }
     let gone = false
-    makeRoom(area.screen, windowFor(spot, most, area)).then(() => requestAnimationFrame(() => gone || become()))
-    const timer = setTimeout(() => makeRoom(area.screen, windowFor(spot, next, area)), SETTLE)
+    makeRoom(area.screen, windowFor(spot, most, area, build)).then(() => requestAnimationFrame(() => gone || become()))
+    const timer = setTimeout(() => makeRoom(area.screen, windowFor(spot, next, area, build)), SETTLE)
     return () => {
       gone = true
       clearTimeout(timer)
@@ -105,7 +108,7 @@
   /** Where it is in the window: against its side, or anywhere while it is a drop. */
   const place = $derived.by(() => {
     if (loose) return `left: ${drop.x}px; top: ${drop.y}px; translate: -50% -50%`
-    const { x, y } = touching(spot, area)
+    const { x, y } = touching(spot, area, build)
     if (lies(spot.side)) return `left: ${x}px; ${spot.side}: 0; translate: -50% 0`
     return `top: ${y}px; ${spot.side}: 0; translate: 0 -50%`
   })
@@ -131,8 +134,8 @@
   /** The cross at the bottom that removes it. */
   const cross = $derived({ x: area.width / 2, y: area.height - 130 })
   let splash = $state(0)
-  /** Turned off in Reckoner's settings, it lands and goes without one. */
-  let splashes = $state(true)
+  /** Without it, it just lands and goes. */
+  const splashes = $derived(style.splash)
   /** Droplets: how far along the side, how far off it, how big. */
   const DROPLETS = [[-172, 30, 6], [-122, 62, 9], [-70, 96, 7], [-24, 64, 6], [32, 84, 6], [80, 108, 8], [128, 54, 9], [178, 28, 6]]
 
@@ -196,7 +199,7 @@
         follow()
       }
       doomed = phase === 'held' && Math.hypot(pointer.x - cross.x, pointer.y - cross.y) < 78
-      const to = goal ? touching(goal, area) : doomed ? cross : pointer
+      const to = goal ? touching(goal, area, build) : doomed ? cross : pointer
       if (still()) drop = { ...to }
       else {
         // A spring: stiff in the hand, softer and swinging a little on its way to a side.
@@ -222,7 +225,7 @@
       clearTimeout(leaving)
       open = peeking = false
       page = 'home'
-      drop = touching(spot, area)
+      drop = touching(spot, area, build)
       speed = { x: 0, y: 0 }
       phase = 'held'
       last = performance.now()
@@ -235,7 +238,7 @@
       }
       doomed = false
       // Thrown, it goes on a little.
-      goal = spotAt(drop.x + speed.x * 0.12, drop.y + speed.y * 0.12, area)
+      goal = spotAt(drop.x + speed.x * 0.12, drop.y + speed.y * 0.12, area, build)
       phase = 'flying'
     }
     const up = (e: PointerEvent) => {
@@ -278,7 +281,7 @@
         readTheCover(id)
         // Many apps have the picture a little later than the name.
         setTimeout(() => id === track && readTheCover(id), 1500)
-        if (!first && next.playing) {
+        if (!first && next.playing && style.songs) {
           peeking = true
           clearTimeout(peek)
           peek = window.setTimeout(() => (peeking = false), 3000)
@@ -341,11 +344,10 @@
     }
     again()
     shortcuts().then((found) => (known = found), () => {})
-    // Animations and the splash are turned off in Reckoner's own window.
+    // Animations are turned off in Reckoner's own window.
     const motion = () => {
       const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
       document.documentElement.classList.toggle('still', settings.animations === false)
-      splashes = settings.islandSplash !== false
     }
     motion()
     addEventListener('storage', motion)
@@ -355,6 +357,27 @@
       removeEventListener('storage', motion)
     }
   })
+
+  /** Opens for a while, to show something that was done elsewhere. */
+  function present(what: Page, long: number) {
+    open = true
+    page = what
+    clearTimeout(leaving)
+    leaving = window.setTimeout(shut, long)
+  }
+
+  // How many apps fit can only be seen while it is open.
+  let fitted = style.apps
+  $effect(() => {
+    if (style.apps === fitted) return
+    fitted = style.apps
+    if (untrack(() => phase) === 'stuck') present('home', 2500)
+  })
+
+  function settle() {
+    openIsleSettings()
+    shut()
+  }
 
   let leaving = 0
   const stay = () => clearTimeout(leaving)
@@ -394,17 +417,14 @@
     picking = false
     keepScripts([...new Set([...scripts, ...found])])
     if ((!found.length && !problem) || phase !== 'stuck') return
-    open = true
-    page = 'scripts'
+    present('scripts', 4000)
     failed = problem
-    clearTimeout(leaving)
-    leaving = window.setTimeout(shut, 4000)
   }
 
   function choose(app: Shortcut) {
-    const paths = apps.map((a) => a.path)
-    if (paths.includes(app.path)) chosen = paths.filter((path) => path !== app.path)
-    else if (paths.length < MOST) chosen = [...paths, app.path]
+    const paths = lined.map((a) => a.path)
+    if (apps.some((a) => a.path === app.path)) chosen = paths.filter((path) => path !== app.path)
+    else if (apps.length < style.apps) chosen = [...paths, app.path]
     localStorage.setItem('isle-apps', JSON.stringify(chosen))
   }
 </script>
@@ -435,11 +455,15 @@
 <div
   class={['isle', spot.side, phase, { open, peeking, loose, doomed, crossing: crossing || !full, tall: !lies(spot.side) && !open && !peeking }]}
   style="{place}; width: {shape.width}px; height: {shape.height}px"
+  style:--tint={style.accent}
+  style:--on-tint={inkOn(style.accent)}
+  style:--clear={style.transparency / 100}
+  style:--scale={build.scale}
   onpointerdown={press}
   onpointerenter={stay}
   onpointerleave={leave}
   onclick={(e) => (e.target as Element).closest('button') || open || ((open = true), readDevice()) /* a button may just have closed it */}
-  oncontextmenu={(e) => e.preventDefault()}
+  oncontextmenu={(e) => (e.preventDefault(), phase === 'stuck' && settle())}
   ondragstart={(e) => e.preventDefault() /* the browser would drag a picture out of it */}
 >
   <div class="water">
@@ -465,23 +489,23 @@
     {:else}
       <span class="logo"><Logo /></span>
       <span class="clock">
-        {#if lies(spot.side)}<b>{time}</b><span>{date}</span>{:else}<b>{hours}<br />{minutes}</b><span>{now.getDate()}<br />{month}</span>{/if}
+        {#if lies(spot.side)}<b>{time}</b>{#if style.date}<span>{date}</span>{/if}{:else}<b>{hours}<br />{minutes}</b>{#if style.date}<span>{now.getDate()}<br />{month}</span>{/if}{/if}
       </span>
     {/if}
   </div>
 
-  <div class="opened" inert={!open}>
+  <div class="opened" inert={!open} style:width="{openSize(build).width}px">
     {#if page === 'apps'}
       <header>
         <strong>Apps on the island</strong>
-        <span>{apps.length} of {MOST}</span>
+        <span>{apps.length} of {style.apps}</span>
         <button class="pill" onclick={() => turn('home')}>Done</button>
         {@render collapse()}
       </header>
       <div class="choices">
         {#each choices as app (app.path)}
           {const there = $derived(apps.some((a) => a.path === app.path))}
-          <button class={{ there }} disabled={!there && apps.length >= MOST} onclick={() => choose(app)}>
+          <button class={{ there }} disabled={!there && apps.length >= style.apps} onclick={() => choose(app)}>
             <AppIcon path={app.path} size={18} />
             <span>{app.name}</span>
             <i>{there ? '✓' : '+'}</i>
@@ -528,7 +552,8 @@
           <button role="tab" title="Wi-Fi, Bluetooth, sound" aria-label="Controls" aria-selected={page === 'controls'} onclick={() => turn('controls')}><svg viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8M15 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM9 13.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
           <button role="tab" title="Your scripts" aria-label="Scripts" aria-selected={page === 'scripts'} onclick={() => turn('scripts')}><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 17.5H19" /></svg></button>
         </div>
-        <span role="status" title={failed}>{failed || (page === 'controls' ? (device?.battery == null ? '' : device.charging ? `${device.battery}%, plugged in` : `Battery ${device.battery}%`) : page === 'home' && music ? `${time} · ${date}` : '')}</span>
+        <span role="status" title={failed || day}>{failed || (page === 'controls' ? (device?.battery == null ? '' : device.charging ? `${device.battery}%, plugged in` : `Battery ${device.battery}%`) : page === 'home' && music ? time : '')}</span>
+        <button class="pill fold" title="Island settings" aria-label="Island settings" onclick={settle}><svg class="gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
         <button class="pill" title="The button beside Reckoner's name brings it back" onclick={() => turnIsle(false)}>Remove</button>
         {@render collapse()}
       </footer>
@@ -549,18 +574,21 @@
   }
   .isle {
     --spring: cubic-bezier(0.3, 1.32, 0.45, 1);
-    --round: 17px;
+    --round: calc(17px * var(--scale));
     position: fixed;
     color: #fff;
+    /* What is behind it may be white. */
+    text-shadow: 0 0 3px rgb(0 0 0 / var(--clear)), 0 0 2px rgb(0 0 0 / var(--clear));
+    --faint: color-mix(in srgb, #a3a3a3, #fff calc(var(--clear) * 130%));
     touch-action: none;
     /* Past its size and back, like something on a spring. */
     transition: width 460ms var(--spring), height 460ms var(--spring), scale 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
   }
   .isle.peeking {
-    --round: 24px;
+    --round: calc(24px * var(--scale));
   }
   .isle.open {
-    --round: 28px;
+    --round: calc(28px * var(--scale));
   }
   .isle.loose {
     --round: 50%;
@@ -610,6 +638,7 @@
     position: absolute;
     inset: calc(-1 * var(--around));
     filter: url(#water) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.45));
+    opacity: calc(1 - var(--clear));
     pointer-events: none;
   }
   /* Not a shadow of the water, as the side's own would show too. */
@@ -873,6 +902,7 @@
   .closed,
   .opened {
     position: absolute;
+    zoom: var(--scale);
     transition: opacity 240ms ease, filter 300ms ease, scale 380ms cubic-bezier(0.3, 1.3, 0.5, 1);
   }
   .closed {
@@ -902,6 +932,7 @@
     line-height: 12px;
   }
   .loose .closed {
+    zoom: 1;
     justify-content: center;
     padding: 0;
   }
@@ -926,7 +957,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    width: 336px;
     height: 196px;
     padding: 14px 16px 12px;
     filter: blur(10px);
@@ -959,7 +989,7 @@
     display: grid;
     flex: none;
     width: 22px;
-    color: #b8d0e9;
+    color: var(--tint);
     place-items: center;
   }
   .logo :global(svg) {
@@ -977,7 +1007,7 @@
     white-space: nowrap;
   }
   small {
-    color: #a3a3a3;
+    color: var(--faint);
     font-size: 11px;
   }
   .clock {
@@ -995,7 +1025,7 @@
     font-weight: 700;
   }
   .clock span {
-    color: #b6b6b6;
+    color: var(--faint);
     font-size: 12px;
     font-weight: 400;
   }
@@ -1010,7 +1040,7 @@
     width: 3px;
     height: 100%;
     border-radius: 2px;
-    background: #b8d0e9;
+    background: var(--tint);
     scale: 1 0.2;
     transition: scale 200ms ease;
   }
@@ -1056,7 +1086,7 @@
   .day span,
   header span,
   footer {
-    color: #a3a3a3;
+    color: var(--faint);
   }
   .apps {
     display: flex;
@@ -1083,7 +1113,7 @@
     width: 21px;
   }
   .more {
-    color: #a3a3a3;
+    color: var(--faint);
     font-size: 17px;
   }
   footer,
@@ -1118,6 +1148,13 @@
     padding: 0;
     place-items: center;
   }
+  .gear {
+    width: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
   footer > span,
   header span {
     flex: 1;
@@ -1139,7 +1176,7 @@
     height: 20px;
     padding: 0;
     border-radius: 10px;
-    color: #a3a3a3;
+    color: var(--faint);
     place-items: center;
     transition: background 200ms ease, color 200ms ease;
   }
@@ -1187,10 +1224,10 @@
     white-space: nowrap;
   }
   .choices i {
-    color: #a3a3a3;
+    color: var(--faint);
     font-style: normal;
   }
   .choices .there i {
-    color: #b8d0e9;
+    color: var(--tint);
   }
 </style>

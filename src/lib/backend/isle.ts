@@ -47,6 +47,8 @@ export const cover = () => invoke<ArrayBuffer>('isle_cover')
 export const control = (what: 'toggle' | 'next' | 'previous' | 'seek', to?: number) => invoke<void>('isle_music', { what, to })
 export const shortcuts = () => invoke<{ pinned: Shortcut[]; all: Shortcut[] }>('isle_apps')
 export const openReckoner = () => invoke<void>('isle_reckoner')
+/** Opens the window with the island's settings. */
+export const openIsleSettings = () => invoke<void>('isle_settings')
 export const turnIsle = (on: boolean) => invoke<void>('isle_turn', { on })
 export const isleIsOn = () => invoke<boolean>('isle_is_on')
 /** Tells when it is shown or removed, wherever that is done. */

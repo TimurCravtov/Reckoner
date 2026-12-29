@@ -1,0 +1,226 @@
+<script lang="ts">
+  // The window with the island's settings. The island itself follows at once, wherever it is.
+  import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { onMount } from 'svelte'
+  import { turnIsle } from '../backend/isle'
+  import Switch from '../settings/Switch.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import { restyle, style } from './chosen.svelte'
+  import { LIMITS, USUAL } from './style'
+  import { followIsland, island } from './there.svelte'
+
+  const COLOURS = [USUAL.accent, '#ffffff', '#60cdff', '#7ee0a8', '#ffd166', '#ff9e6d', '#ff8fa8', '#c5a3ff']
+
+  const win = getCurrentWindow()
+  let animations = $state(true)
+
+  // These two are kept by Reckoner's own window. Its settings are only read here, as two windows that write them would
+  // undo what the other did.
+  function follow() {
+    let own: { theme?: string; animations?: boolean } = {}
+    try {
+      own = JSON.parse(localStorage.getItem('settings') ?? '{}')
+    } catch {}
+    animations = own.animations !== false
+    document.documentElement.dataset.theme = own.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    document.documentElement.classList.toggle('still', !animations)
+  }
+  follow()
+
+  onMount(followIsland)
+
+  const usual = $derived((Object.keys(USUAL) as (keyof typeof USUAL)[]).every((key) => style[key] === USUAL[key]))
+  const own = $derived(!COLOURS.includes(style.accent))
+</script>
+
+<svelte:window onstorage={follow} onkeydown={(e) => e.key === 'Escape' && win.close()} oncontextmenu={(e) => e.preventDefault()} />
+
+{#snippet slider(what: keyof typeof LIMITS, label: string, note: string, shown: string)}
+  {const [least, most, step] = $derived(LIMITS[what])}
+  <label class="box">
+    <span class="head"><span>{label}</span><output>{shown}</output></span>
+    <small>{note}</small>
+    <input
+      type="range"
+      min={least}
+      max={most}
+      {step}
+      value={style[what]}
+      style:--done="{((style[what] - least) / (most - least)) * 100}%"
+      oninput={(e) => restyle({ [what]: e.currentTarget.valueAsNumber })}
+    />
+  </label>
+{/snippet}
+
+<header data-tauri-drag-region>
+  <span data-tauri-drag-region>Island settings</span>
+  <button title="Close" aria-label="Close" onclick={() => win.close()}><Icon name="close" /></button>
+</header>
+
+<main>
+  {#if island.on !== null}
+    <Switch label="Show the island" note="Drag it to any edge of any screen" on={island.on} onclick={() => turnIsle(!island.on)} />
+  {/if}
+
+  <h2>Look</h2>
+  {@render slider('transparency', 'Transparency', 'How much of what is behind it shows through', `${style.transparency}%`)}
+  <div class="box" role="group" aria-label="Accent colour">
+    <span class="head"><span>Accent colour</span></span>
+    <small>For the logo, the music bars and what is turned on</small>
+    <div class="colours">
+      {#each COLOURS as colour (colour)}
+        <button class="colour" title={colour} aria-label={colour} aria-pressed={style.accent === colour} style:--colour={colour} onclick={() => restyle({ accent: colour })}></button>
+      {/each}
+      <label class={['colour', 'any', { own }]} title="Another colour" style:--colour={style.accent}>
+        <input type="color" aria-label="Another colour" value={style.accent} oninput={(e) => restyle({ accent: e.currentTarget.value })} />
+      </label>
+    </div>
+  </div>
+  {@render slider('size', 'Size', 'Of the whole island, open and closed', `${style.size}%`)}
+
+  <h2>Apps</h2>
+  {@render slider('apps', 'Number of apps', 'The most it shows in a line. Choose which with the + on the island', String(style.apps))}
+
+  <h2>While it is closed</h2>
+  <Switch label="Date" note="Beside the time" on={style.date} onclick={() => restyle({ date: !style.date })} />
+  <Switch label="Music" note="The song in place of the time, while something plays" on={style.music} onclick={() => restyle({ music: !style.music })} />
+  <Switch label="New songs" note="It grows for a moment when another song begins" on={style.songs && style.music} disabled={!style.music} onclick={() => restyle({ songs: !style.songs })} />
+
+  <h2>Motion</h2>
+  <Switch
+    label="Splash"
+    note={animations ? 'Drops fly when it lands on an edge or is removed' : "Turn on animations in Reckoner's settings to use this"}
+    on={style.splash && animations}
+    disabled={!animations}
+    onclick={() => restyle({ splash: !style.splash })}
+  />
+
+  <button class="reset" disabled={usual} onclick={() => restyle(USUAL)}>Back to the usual look</button>
+</main>
+
+<style>
+  header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 38px;
+    padding-left: 18px;
+    font-weight: 600;
+  }
+  header span {
+    flex: 1;
+  }
+  header button {
+    display: grid;
+    width: 46px;
+    height: 100%;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    place-items: center;
+  }
+  header button:enabled:hover {
+    background: #c42b1c;
+    color: #fff;
+  }
+  main {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 18px 18px;
+    overflow: auto;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+  h2 {
+    margin: 16px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .box {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 4px;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+  }
+  output {
+    font-variant-numeric: tabular-nums;
+  }
+  small {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  input[type='range'] {
+    width: 100%;
+    height: 20px;
+    margin: 4px 0 0;
+    appearance: none;
+    background: none;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) var(--done), var(--selected-line) var(--done));
+  }
+  input[type='range']::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border: 4px solid var(--field);
+    border-radius: 50%;
+    appearance: none;
+    background: var(--accent);
+    box-shadow: 0 0 0 1px var(--selected-line);
+    transition: border-width 120ms ease;
+  }
+  input[type='range']:hover::-webkit-slider-thumb {
+    border-width: 3px;
+  }
+  .colours {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 8px 2px 4px;
+  }
+  .colour {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--selected-line);
+    border-radius: 50%;
+    background: var(--colour);
+  }
+  .colour:enabled:hover {
+    background: var(--colour);
+    scale: 1.1;
+  }
+  .colour[aria-pressed='true'],
+  .own {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .any:not(.own) {
+    background: conic-gradient(#ff8fa8, #ffd166, #7ee0a8, #60cdff, #c5a3ff, #ff8fa8);
+  }
+  .any input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .reset {
+    height: 32px;
+    margin-top: 16px;
+    padding: 0 14px;
+    border-color: var(--line);
+    background: var(--panel);
+  }
+</style>

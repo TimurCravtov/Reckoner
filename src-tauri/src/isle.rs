@@ -63,6 +63,38 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+const SETTINGS: &str = "isle-settings";
+
+/// The window with the island's settings: brought to the front, or made.
+pub fn open_settings(app: &AppHandle) {
+    let app = app.clone();
+    // Windows gets stuck if a window is made while it waits for an answer to an event.
+    std::thread::spawn(move || {
+        if let Some(window) = app.get_webview_window(SETTINGS) {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+            return;
+        }
+        let made = WebviewWindowBuilder::new(&app, SETTINGS, WebviewUrl::default())
+            .title("Island settings")
+            .inner_size(420.0, 720.0)
+            .min_inner_size(340.0, 320.0)
+            .decorations(false)
+            .shadow(true)
+            .maximizable(false)
+            .center()
+            .build();
+        if let Err(e) = made {
+            eprintln!("Cannot open the island's settings: {e}");
+        }
+    });
+}
+
+#[tauri::command]
+pub fn isle_settings(app: AppHandle) {
+    open_settings(&app);
+}
+
 pub fn close(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.destroy();

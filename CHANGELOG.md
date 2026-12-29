@@ -18,7 +18,8 @@
 - Search a folder and everything inside it, or all your drives from Home and This PC.
 - A task manager: see what each program takes and end it.
 - An island at the edge of the screen: control your music, start apps, and set Wi-Fi, Bluetooth, sound and brightness
-  from anywhere. Drag it to any edge of any screen. Remove it, or only its splash, in Settings.
+  from anywhere. Drag it to any edge of any screen.
+- Island settings, in a window of their own: transparency, accent colour, size, number of apps and more. Right-click the island.
 - Run your own Go, Python and Bash scripts from the island with a click.
 - Widgets on Home: clock, CPU, memory, internet speed test, notes, and pins for as many files and folders as you like.
   Drag them anywhere and resize them by the corner.

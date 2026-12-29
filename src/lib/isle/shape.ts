@@ -24,18 +24,35 @@ export interface Mood {
   music: boolean
 }
 
-/** Open, it is as big whatever it shows (and so is `.opened` in Isle.svelte): what does not fit scrolls. */
-const OPEN: Size = { width: 336, height: 196 }
+/** What the person's settings do to its size. */
+export interface Build {
+  /** 1 is the usual size. */
+  scale: number
+  /** How many apps there is room for. */
+  apps: number
+  /** Whether the date is beside the time. */
+  date: boolean
+}
+
+export const USUAL_BUILD: Build = { scale: 1, apps: 6, date: true }
+
+const times = ({ width, height }: Size, by: number): Size => ({ width: Math.round(width * by), height: Math.round(height * by) })
+
+/** Open, before it is scaled, it is as big whatever it shows: what does not fit scrolls. Only more apps make it wider. */
+export const openSize = ({ apps }: Build): Size => ({ width: 336 + Math.max(0, apps - 6) * 38, height: 196 })
 /** Across the drop it turns into while it is dragged. */
 export const DROP = 64
 
 export const lies = (side: Side) => side === 'top' || side === 'bottom'
 
-export function shapeOf({ open, peeking, music }: Mood, side: Side): Size {
-  if (open) return OPEN
-  if (peeking && music) return { width: 330, height: 52 }
-  if (!lies(side)) return music ? { width: 36, height: 82 } : { width: 38, height: 122 }
-  return music ? { width: 216, height: 34 } : { width: 204, height: 32 }
+export function shapeOf({ open, peeking, music }: Mood, side: Side, build = USUAL_BUILD): Size {
+  const usual = () => {
+    if (open) return openSize(build)
+    if (peeking && music) return { width: 330, height: 52 }
+    if (!lies(side)) return music ? { width: 36, height: 82 } : { width: 38, height: build.date ? 122 : 84 }
+    return music ? { width: 216, height: 34 } : { width: build.date ? 204 : 132, height: 32 }
+  }
+  return times(usual(), build.scale)
 }
 
 /** The window needs more: the shape runs out along the edge, swings past its size, and throws a shadow once it is big. */
@@ -48,15 +65,16 @@ export function roomFor({ width, height }: Size, side: Side): Size {
 const between = (value: number, least: number, most: number) => (most < least ? (least + most) / 2 : Math.min(most, Math.max(least, value)))
 
 /** How far along its side the middle is. Not so near a corner that it could not open there. */
-export function along({ side, at }: Spot, area: Size): number {
-  const [length, most] = lies(side) ? [area.width, OPEN.width] : [area.height, OPEN.height]
+export function along({ side, at }: Spot, area: Size, build = USUAL_BUILD): number {
+  const open = times(openSize(build), build.scale)
+  const [length, most] = lies(side) ? [area.width, open.width] : [area.height, open.height]
   return between(at * length, most / 2 + 32, length - most / 2 - 32)
 }
 
 /** The part of the screen the window is there for, so that a shape of this size sits on its spot, in the middle of its side. */
-export function windowFor(spot: Spot, shape: Size, area: Size) {
+export function windowFor(spot: Spot, shape: Size, area: Size, build = USUAL_BUILD) {
   const { width, height } = roomFor(shape, spot.side)
-  const middle = along(spot, area)
+  const middle = along(spot, area, build)
   const x = lies(spot.side) ? middle - width / 2 : spot.side === 'left' ? 0 : area.width - width
   const y = lies(spot.side) ? (spot.side === 'top' ? 0 : area.height - height) : middle - height / 2
   return { x, y, width, height }
@@ -69,15 +87,15 @@ export function sides(x: number, y: number, area: Size): [Side, number][] {
 }
 
 /** The spot nearest to a point. */
-export function spotAt(x: number, y: number, area: Size): Spot {
+export function spotAt(x: number, y: number, area: Size, build = USUAL_BUILD): Spot {
   const side = sides(x, y, area)[0]![0]
   const spot = { side, at: lies(side) ? x / area.width : y / area.height }
-  return { side, at: along(spot, area) / (lies(side) ? area.width : area.height) }
+  return { side, at: along(spot, area, build) / (lies(side) ? area.width : area.height) }
 }
 
 /** The middle of a drop that just touches its spot. */
-export function touching(spot: Spot, area: Size): { x: number; y: number } {
-  const middle = along(spot, area)
+export function touching(spot: Spot, area: Size, build = USUAL_BUILD): { x: number; y: number } {
+  const middle = along(spot, area, build)
   const off = DROP / 2
   if (spot.side === 'top') return { x: middle, y: off }
   if (spot.side === 'bottom') return { x: middle, y: area.height - off }

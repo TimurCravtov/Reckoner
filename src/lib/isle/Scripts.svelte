@@ -95,12 +95,12 @@
   }
   small {
     max-width: 40%;
-    color: #a3a3a3;
+    color: var(--faint);
     font-size: 11px;
   }
   .add {
     flex: none;
-    color: #a3a3a3;
+    color: var(--faint);
   }
   .add .kind {
     font-size: 14px;
@@ -113,7 +113,7 @@
     width: 22px;
     height: 22px;
     padding: 0;
-    color: #a3a3a3;
+    color: var(--faint);
     opacity: 0;
     place-items: center;
   }

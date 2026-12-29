@@ -138,7 +138,7 @@
     line-height: 15px;
   }
   small {
-    color: #a3a3a3;
+    color: var(--faint);
     font-size: 11px;
     line-height: 14px;
   }
@@ -155,8 +155,8 @@
     transition: background 200ms ease, color 200ms ease;
   }
   .on .round {
-    background: #b8d0e9;
-    color: #141414;
+    background: var(--tint);
+    color: var(--on-tint);
   }
   .round.off {
     color: #ff8a7d;
@@ -170,7 +170,7 @@
     height: 24px;
     padding: 0;
     border-radius: 9px;
-    color: #a3a3a3;
+    color: var(--faint);
     place-items: center;
   }
   .more:enabled:hover,
