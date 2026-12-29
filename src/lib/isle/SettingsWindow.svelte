@@ -5,7 +5,7 @@
   import { turnIsle } from '../backend/isle'
   import Switch from '../settings/Switch.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { restyle, style } from './chosen.svelte'
+  import { holdEditing, restyle, style } from './chosen.svelte'
   import { LIMITS, USUAL } from './style'
   import { followIsland, island } from './there.svelte'
 
@@ -28,6 +28,7 @@
   follow()
 
   onMount(followIsland)
+  onMount(holdEditing)
 
   const usual = $derived((Object.keys(USUAL) as (keyof typeof USUAL)[]).every((key) => style[key] === USUAL[key]))
   const own = $derived(!COLOURS.includes(style.accent))

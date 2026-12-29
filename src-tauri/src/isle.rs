@@ -1,6 +1,7 @@
 //! The island: a small window at the edge of the screen, above all others, with the music that plays and some apps.
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Monitor, WebviewUrl, WebviewWindowBuilder, ipc::Response};
@@ -65,6 +66,29 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
 
 const SETTINGS: &str = "isle-settings";
 
+/// The screen the island is on, and its place there.
+static LAST: Mutex<Option<(String, Room)>> = Mutex::new(None);
+
+/// Where the settings go on a screen of this size, so that the island does not cover them while it is open, however big.
+fn beside(isle: Option<Room>, width: f64, height: f64) -> Room {
+    /// Of the largest island, with a little air.
+    const TALL: f64 = 290.0;
+    const EDGE: f64 = 24.0;
+    let own = Room { x: 0.0, y: 0.0, width: 420.0, height: 720f64.min(height - 2.0 * EDGE) };
+    let middle = Room { x: (width - own.width) / 2.0, y: (height - own.height) / 2.0, ..own };
+    let Some(isle) = isle.filter(|room| room.width < width - 1.0) else { return middle };
+    let low = 720f64.min(height - TALL - EDGE).max(320.0);
+    if isle.y < 1.0 {
+        Room { y: height - low - EDGE, height: low, ..middle }
+    } else if isle.y + isle.height > height - 1.0 {
+        Room { y: EDGE, height: low, ..middle }
+    } else if isle.x < 1.0 {
+        Room { x: width - own.width - 2.0 * EDGE, ..middle }
+    } else {
+        Room { x: 2.0 * EDGE, ..middle }
+    }
+}
+
 /// The window with the island's settings: brought to the front, or made.
 pub fn open_settings(app: &AppHandle) {
     let app = app.clone();
@@ -82,11 +106,23 @@ pub fn open_settings(app: &AppHandle) {
             .decorations(false)
             .shadow(true)
             .maximizable(false)
-            .center()
+            .visible(false)
             .build();
-        if let Err(e) = made {
-            eprintln!("Cannot open the island's settings: {e}");
+        let window = match made {
+            Ok(window) => window,
+            Err(e) => return eprintln!("Cannot open the island's settings: {e}"),
+        };
+        let last = LAST.lock().unwrap().clone().filter(|_| app.get_webview_window(LABEL).is_some());
+        let (name, room) = last.map_or((String::new(), None), |(name, room)| (name, Some(room)));
+        if let Some(screen) = screen(&app, &name) {
+            let (area, scale) = (screen.work_area(), screen.scale_factor());
+            let to = beside(room, area.size.width as f64 / scale, area.size.height as f64 / scale);
+            let px = |units: f64| (units * scale).round() as i32;
+            let _ = window.set_position(tauri::PhysicalPosition::new(area.position.x + px(to.x), area.position.y + px(to.y)));
+            let _ = window.set_size(tauri::PhysicalSize::new(px(to.width), px(to.height)));
         }
+        let _ = window.show();
+        let _ = window.set_focus();
     });
 }
 
@@ -129,6 +165,7 @@ pub fn isle_area(app: AppHandle, name: Option<String>) -> Option<Area> {
 /// for a moment. Only `room` of it is there, though: everywhere else clicks go to what is behind.
 #[tauri::command(async)]
 pub fn isle_room(app: AppHandle, name: String, room: Room) {
+    *LAST.lock().unwrap() = Some((name.clone(), room));
     let (Some(window), Some(screen)) = (app.get_webview_window(LABEL), screen(&app, &name)) else { return };
     let area = screen.work_area();
     let (x, y, width, height) = (area.position.x, area.position.y, area.size.width as i32, area.size.height as i32);
@@ -447,6 +484,21 @@ pub fn isle_is_on(app: AppHandle) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_settings_are_clear_of_the_open_island() {
+        // The largest there is: 488 by 196 at 140%.
+        let (w, h) = (684.0, 275.0);
+        for (width, height) in [(1920.0, 1032.0), (1536.0, 816.0), (1280.0, 672.0)] {
+            let (x, y) = ((width - w) / 2.0, (height - h) / 2.0);
+            for (x, y) in [(x, 0.0), (x, height - h), (0.0, y), (width - w, y)] {
+                let to = beside(Some(Room { x, y, width: w, height: h }), width, height);
+                assert!(to.x >= 0.0 && to.y >= 0.0 && to.x + to.width <= width && to.y + to.height <= height);
+                let apart = to.x >= x + w || to.x + to.width <= x || to.y >= y + h || to.y + to.height <= y;
+                assert!(apart, "{width} {height} {x} {y}");
+            }
+        }
+    }
 
     #[test]
     fn finds_shortcuts_in_folders_but_none_that_uninstall() {

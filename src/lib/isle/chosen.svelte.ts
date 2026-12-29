@@ -20,6 +20,33 @@ export function restyle(change: Partial<Style>) {
   localStorage.setItem(KEY, JSON.stringify(style))
 }
 
+const EDITING = 'isle-settings'
+
+/** Held for as long as the window with the settings is there: the browser lets go of it, however that window ends. */
+export const holdEditing = () =>
+  void navigator.locks.request(EDITING, () => {
+    new BroadcastChannel(EDITING).postMessage('here')
+    return new Promise<never>(() => {})
+  })
+
+/** Tells the island when that window comes and goes. */
+export function onEditing(tell: (on: boolean) => void) {
+  const channel = new BroadcastChannel(EDITING)
+  const stop = new AbortController()
+  const begin = () => {
+    tell(true)
+    // Its turn comes when the window has gone.
+    navigator.locks.request(EDITING, { signal: stop.signal }, () => tell(false)).catch(() => {})
+  }
+  channel.onmessage = begin
+  // It may be there already, as when the island was removed and brought back.
+  navigator.locks.query().then(({ held }) => held?.some((lock) => lock.name === EDITING) && !stop.signal.aborted && begin(), () => {})
+  return () => {
+    stop.abort()
+    channel.close()
+  }
+}
+
 // This only comes from other windows.
 addEventListener('storage', (e) => {
   if (e.key === KEY) Object.assign(style, read())

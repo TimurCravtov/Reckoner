@@ -10,7 +10,7 @@
   import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
-  import { style } from './chosen.svelte'
+  import { onEditing, style } from './chosen.svelte'
   import Controls from './Controls.svelte'
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
@@ -363,27 +363,49 @@
     open = true
     page = what
     clearTimeout(leaving)
-    leaving = window.setTimeout(shut, long)
+    if (!editing) leaving = window.setTimeout(shut, long)
   }
 
-  // How many apps fit can only be seen while it is open.
-  let fitted = style.apps
+  /** The window with its settings is open, and so is the island, to show what they do. */
+  let editing = $state(false)
+  /** But for a moment it closes, when something was changed that can only be seen then. */
+  let glimpse = $state(false)
+  let glimpsed = 0
+
+  onMount(() =>
+    onEditing((on) => {
+      editing = on
+      if (!on) shut()
+    }),
+  )
+
   $effect(() => {
-    if (style.apps === fitted) return
-    fitted = style.apps
-    if (untrack(() => phase) === 'stuck') present('home', 2500)
+    void [style.date, style.music]
+    if (!untrack(() => editing)) return
+    glimpse = true
+    clearTimeout(glimpsed)
+    glimpsed = window.setTimeout(() => (glimpse = false), 2500)
+  })
+
+  $effect(() => {
+    // Collapsed by hand, it opens again with the next change.
+    void Object.values(style)
+    if (!editing || phase !== 'stuck') return
+    clearTimeout(leaving)
+    open = !glimpse
+    if (glimpse) page = 'home'
   })
 
   function settle() {
     openIsleSettings()
-    shut()
+    if (!editing) present(open ? page : 'home', 3000)
   }
 
   let leaving = 0
   const stay = () => clearTimeout(leaving)
   function leave() {
     clearTimeout(leaving)
-    if (open) leaving = window.setTimeout(shut, page === 'apps' || page === 'outputs' ? 1500 : 600)
+    if (open && !editing) leaving = window.setTimeout(shut, page === 'apps' || page === 'outputs' ? 1500 : 600)
   }
   function shut() {
     open = false
