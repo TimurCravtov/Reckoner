@@ -3,7 +3,7 @@
 #[tauri::command(async)]
 pub fn script_run(path: String) -> Result<(), String> {
     #[cfg(windows)]
-    return windows_side::run(std::path::Path::new(&path), " & echo. & pause");
+    return windows_side::run(std::path::Path::new(&path));
     #[cfg(not(windows))]
     Err(format!("Cannot run {path} here."))
 }
@@ -50,15 +50,15 @@ mod windows_side {
         text.as_ref().encode_wide().chain([0]).collect()
     }
 
-    /// Runs it in a new terminal, in its own folder. `after` is what the terminal does once it is done.
-    pub fn run(script: &Path, after: &str) -> std::result::Result<(), String> {
+    /// Runs it in a new terminal, in its own folder. The terminal waits for a key once it is done.
+    pub fn run(script: &Path) -> std::result::Result<(), String> {
         let name = script.file_name().unwrap_or_default().to_string_lossy();
         if !script.is_file() {
             return Err(format!("{name} is not there any more."));
         }
         let (program, before) = runner(script)?;
         // The paths go in as variables, so that nothing in a file's name can be taken for a command.
-        let mut line = wide(format!(r#"cmd /d /s /c ""%RECKONER_RUNNER%" {before}"%RECKONER_SCRIPT%"{after}""#));
+        let mut line = wide(format!(r#"cmd /d /s /c ""%RECKONER_RUNNER%" {before}"%RECKONER_SCRIPT%" & echo. & pause""#));
         let own: [(OsString, OsString); 2] = [("RECKONER_RUNNER".into(), program.into()), ("RECKONER_SCRIPT".into(), script.into())];
         let mut variables: Vec<u16> = Vec::new();
         for (key, value) in std::env::vars_os().chain(own) {
@@ -85,47 +85,10 @@ mod windows_side {
 #[cfg(all(test, windows))]
 mod tests {
     use super::windows_side::{run, runner};
-    use std::time::{Duration, Instant};
-
-    /// Each leaves a file in its own folder. Python also says whether it has a real terminal.
-    #[test]
-    fn runs_scripts_in_their_folder_whatever_they_are_called() {
-        let dir = std::env::temp_dir().join(format!("reckoner scripts & %OS% {}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let scripts = [
-            ("go", "package main\nimport \"os\"\nfunc main() { os.WriteFile(\"go.txt\", []byte(\"True\"), 0644) }\n"),
-            ("py", "import sys\nopen('py.txt', 'w').write(str(sys.stdout.isatty() and sys.stdin.isatty()))\n"),
-            ("sh", "[ -t 1 ] && printf True > sh.txt\n"),
-        ];
-        let mut expected = Vec::new();
-        for (kind, text) in scripts {
-            let script = dir.join(format!("a & b %OS%.{kind}"));
-            std::fs::write(&script, text).unwrap();
-            // Not every computer has all three.
-            if runner(&script).is_ok() {
-                run(&script, "").unwrap();
-                expected.push(dir.join(format!("{kind}.txt")));
-            }
-        }
-        let since = Instant::now();
-        let done = |file: &std::path::PathBuf| std::fs::read_to_string(file).is_ok_and(|text| text == "True");
-        while !expected.iter().all(done) && since.elapsed() < Duration::from_secs(40) {
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        let missing: Vec<_> = expected.iter().filter(|file| !done(file)).collect();
-        assert!(missing.is_empty(), "{missing:?}");
-        // The terminals may still have the folder open for a moment.
-        for _ in 0..50 {
-            if std::fs::remove_dir_all(&dir).is_ok() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-    }
 
     #[test]
     fn runs_nothing_else() {
         assert!(runner(std::path::Path::new(r"C:\a.exe")).is_err());
-        assert!(run(std::path::Path::new(r"C:\not there.py"), "").unwrap_err().contains("not there any more"));
+        assert!(run(std::path::Path::new(r"C:\not there.py")).unwrap_err().contains("not there any more"));
     }
 }

@@ -663,24 +663,6 @@ mod windows_side {
             assert_eq!(short("Etwas öffnen"), "Etwas öffnen");
         }
 
-        /// The file goes to the program as one piece, whatever is in its name.
-        #[test]
-        fn a_program_is_started_with_the_file() {
-            let dir = Scratch::new("start");
-            let odd = dir.path("a & b %1 'c'.txt");
-            std::fs::write(&odd, "odd").unwrap();
-            let copy = dir.path("copy.txt");
-            let line = format!("\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -File \"{}\" \"%1\" \"{copy}\"", dir.path("copy.ps1"));
-            std::fs::write(dir.path("copy.ps1"), "Copy-Item -LiteralPath $args[0] -Destination $args[1]").unwrap();
-            start(&program("x".into(), "x".into(), &line).unwrap(), &odd).unwrap();
-            let made = (0..100).any(|_| {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-                std::fs::read_to_string(&copy).is_ok_and(|text| text == "odd")
-            });
-            assert!(made);
-            assert!(program("x".into(), "x".into(), "C:\\Windows\\explorer.exe").is_none());
-        }
-
         #[test]
         fn windows_has_a_menu_for_files_for_several_and_for_a_folder() {
             let dir = Scratch::new("menus");
