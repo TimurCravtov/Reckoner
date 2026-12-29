@@ -1,19 +1,7 @@
-<!-- The cassette folder of icon.svg without its black square: the reels, label and holes are cut out, so any background shows through. -->
-<svg viewBox="325 393 626 449" aria-hidden="true">
-  <mask id="logo-holes">
-    <rect x="325" y="393" width="626" height="449" fill="#fff" />
-    <circle cx="442" cy="651" r="84" />
-    <circle cx="835" cy="651" r="84" />
-    <circle fill="#fff" cx="442" cy="651" r="31" />
-    <circle fill="#fff" cx="835" cy="651" r="31" />
-    <rect x="541" y="580" width="195" height="142" rx="9" />
-    <circle cx="516.5" cy="804" r="18" />
-    <circle cx="638" cy="804" r="18" />
-    <circle cx="760" cy="804" r="18" />
-    <path fill="none" stroke="#000" stroke-width="20" d="M392 870L460 773Q470.4 758 489 758H787Q805.6 758 816 773L884 870" />
-  </mask>
-  <g fill="currentColor" mask="url(#logo-holes)">
-    <path d="M325 466C325 425 357 393 398 393H540C556 393 568 399 577 411L623 471C631 482 640 487 654 487H904C930 487 951 508 951 535V782C951 815 924 842 891 842H385C352 842 325 815 325 782Z" />
-    <path d="M619 433H862C883 433 900 446 907 466H653C646 466 642 464 638 459Z" />
-  </g>
+<!-- The folder of icon.svg without its dark square. The far mountains have the colour of the text around it. -->
+<svg viewBox="136 224 752 576" aria-hidden="true">
+  <path fill="#3d3d3d" d="M156 284A60 60 0 0 1 216 224H398A60 60 0 0 1 443 244L476 281A44 44 0 0 0 509 296H808A60 60 0 0 1 868 356V700H156Z" />
+  <path fill="currentColor" d="M200 600V492L262 414L300 452L372 330L412 392L440 364L508 468L560 402L590 430L664 306L716 392L744 366L824 478V600Z" />
+  <path fill="#f4f4f4" d="M200 600V548L276 482L318 518L404 418L452 486L482 462L548 532L618 452L654 490L690 462L758 528L786 508L824 540V600Z" />
+  <path fill="#767676" d="M136 616A56 56 0 0 1 192 560H832A56 56 0 0 1 888 616L874 746A60 60 0 0 1 814 800H210A60 60 0 0 1 150 746Z" />
 </svg>

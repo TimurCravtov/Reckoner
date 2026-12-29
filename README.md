@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-lockup-dark.png">
-  <img src="docs/assets/logo-lockup-light.png" alt="Reckoner: a folder shaped like a cassette tape" height="72">
+  <img src="docs/assets/logo-lockup-light.png" alt="Reckoner: a folder with mountains rising out of it" height="72">
 </picture>
 
 **Reckoner :: Making your Computer OK**

@@ -1,18 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="224" fill="#000"/>
-  <g transform="translate(512 512) scale(1.15) translate(-638 -617.5)">
-    <!-- The folder, which is also the cassette, and the flap behind it. -->
-    <path fill="#b8d0e9" d="M325 466C325 425 357 393 398 393H540C556 393 568 399 577 411L623 471C631 482 640 487 654 487H904C930 487 951 508 951 535V782C951 815 924 842 891 842H385C352 842 325 815 325 782Z"/>
-    <path fill="#b8d0e9" d="M619 433H862C883 433 900 446 907 466H653C646 466 642 464 638 459Z"/>
-    <!-- Reels, label and the holes along the bottom. -->
-    <circle cx="442" cy="651" r="84"/>
-    <circle cx="835" cy="651" r="84"/>
-    <circle fill="#b8d0e9" cx="442" cy="651" r="31"/>
-    <circle fill="#b8d0e9" cx="835" cy="651" r="31"/>
-    <rect x="541" y="580" width="195" height="142" rx="9"/>
-    <circle cx="516.5" cy="804" r="18"/>
-    <circle cx="638" cy="804" r="18"/>
-    <circle cx="760" cy="804" r="18"/>
-    <path fill="none" stroke="#000" stroke-width="20" d="M392 870L460 773Q470.4 758 489 758H787Q805.6 758 816 773L884 870"/>
-  </g>
+  <rect width="1024" height="1024" rx="224" fill="#141414"/>
+  <!-- The back of the folder, with its tab. -->
+  <path fill="#3d3d3d" d="M156 284A60 60 0 0 1 216 224H398A60 60 0 0 1 443 244L476 281A44 44 0 0 0 509 296H808A60 60 0 0 1 868 356V700H156Z"/>
+  <!-- What is in it: mountains as sharp and cold as those of Kid A, a far range and a near one. -->
+  <path fill="#b8d0e9" d="M200 600V492L262 414L300 452L372 330L412 392L440 364L508 468L560 402L590 430L664 306L716 392L744 366L824 478V600Z"/>
+  <path fill="#f4f4f4" d="M200 600V548L276 482L318 518L404 418L452 486L482 462L548 532L618 452L654 490L690 462L758 528L786 508L824 540V600Z"/>
+  <!-- The front. -->
+  <path fill="#767676" d="M136 616A56 56 0 0 1 192 560H832A56 56 0 0 1 888 616L874 746A60 60 0 0 1 814 800H210A60 60 0 0 1 150 746Z"/>
 </svg>
