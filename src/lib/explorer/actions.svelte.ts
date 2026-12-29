@@ -7,6 +7,7 @@ import type { Items } from '../ui/Menu.svelte'
 import { crossfade } from '../ui/motion'
 import { explorer } from './explorer.svelte'
 import { compress, extract, extractChosen, isZip } from './jobs.svelte'
+import { act, areReal, canRunAsAdmin, clipboardItems, folderItems, isReal, lastItems, openWithItem, paste, shortcutItem } from './native.svelte'
 import { isPage } from './places'
 import { parent } from './paths'
 import { freeName, type SortKey } from './sort'
@@ -50,9 +51,9 @@ export async function rename(view: View, entry: Entry, name: string) {
   view.renaming = null
   if (!name.trim() || name === entry.name) return
   if (!(await view.run(() => renameEntry(entry.path, name)))) return
-  await explorer.refresh()
   const path = entry.path.slice(0, -entry.name.length) + name
   follow(entry.path, path)
+  await explorer.refresh()
   // It may be in another folder than the open one, if a search found it.
   view.selected = path
 }
@@ -135,23 +136,29 @@ const zipMenu = (view: View): Items =>
 /** Goes to the folder something is in, with it selected. */
 async function locate(view: View, entry: Entry) {
   await view.go(parent(entry.path) ?? entry.path)
+  view.query = ''
   view.selected = entry.path
 }
 
 export const entryMenu = (view: View, entry: Entry): Items => [
   { label: 'Open', hint: 'Enter', action: () => explorer.active?.open(entry) },
-  view.query = ''
+  ...(areReal(view) ? [openWithItem(view, entry.path, entry.isDir)] : []),
+  ...(areReal(view) && canRunAsAdmin(entry) ? [{ label: 'Run as administrator', action: () => act(view, 'runas') }] : []),
   ...(view.finding ? [{ label: 'Show in its folder', action: () => locate(view, entry) }] : []),
   { label: 'Open in new tab', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openTab(entry.path) },
   { label: 'Open in split view', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openBeside(entry.path) },
   'line',
+  ...(areReal(view) ? [...clipboardItems(view), ...(entry.isDir ? [{ label: 'Paste into this folder', action: () => paste(view, entry.path) }] : []), 'line' as const] : []),
   ...zipMenu(view),
   ...(view.zip
     ? []
     : ([
+        isPinned(entry.path) ? { label: 'Unpin from Home', action: () => unpin(entry.path) } : { label: 'Pin to Home', action: () => pin(entry.path, entry.isDir) },
+        ...(areReal(view) ? [shortcutItem(view)] : []),
         'line',
         { label: 'Rename', hint: 'F2', action: () => startRename(entry) },
         { label: 'Delete', hint: 'Del', action: () => askDelete([entry]) },
+        ...(areReal(view) ? lastItems(view) : []),
       ] satisfies Items)),
 ]
 
@@ -159,17 +166,23 @@ const selectAll = (view: View): Items[number] => ({ label: 'Select all', hint: '
 
 /** For several entries at once. */
 export const chosenMenu = (view: View): Items => [
+  ...(areReal(view) ? [...clipboardItems(view), 'line' as const] : []),
   ...zipMenu(view),
+  ...(areReal(view) ? [shortcutItem(view)] : []),
   'line',
   { label: `Delete ${view.chosen.length} items`, hint: 'Del', disabled: !!view.zip, action: () => askDelete() },
   'line',
   selectAll(view),
+  ...(areReal(view) ? lastItems(view) : []),
 ]
 
 export const folderMenu = (view: View): Items => [
-  ...(view.zip ? [{ label: 'Extract all', action: () => extract(view.zip!, true) }] : [{ label: 'New folder', hint: 'Ctrl+Shift+N', action: newFolder }]),
+  ...(view.zip ? [{ label: 'Extract all', action: () => extract(view.zip!, true) }] : [{ label: 'New folder', hint: 'Ctrl+Shift+N', disabled: isPage(view.path), action: newFolder }]),
+  ...(isReal(view) ? [{ label: 'Paste', hint: 'Ctrl+V', action: () => paste(view) }, openWithItem(view, view.path, true)] : []),
+  'line',
+  { label: 'View', items: viewMenu(view) },
+  { label: 'Sort by', items: sortMenu(view) },
   selectAll(view),
   { label: 'Refresh', hint: 'F5', action: () => explorer.refresh() },
-  'line',
-  ...viewMenu(view),
+  ...(isReal(view) ? folderItems(view) : []),
 ]

@@ -14,6 +14,7 @@ mod reveal;
 #[cfg(desktop)]
 mod scripts;
 mod search;
+mod shell;
 mod sizes;
 mod stops;
 mod tasks;
@@ -49,8 +50,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(stops::Stops::default())
         .manage(tasks::Watch::default())
-        .setup(|app| {
         .manage(tasks::LoadWatch::default())
+        .setup(|app| {
             std::thread::spawn(zips::clean);
             #[cfg(desktop)]
             {
@@ -71,8 +72,8 @@ pub fn run() {
             files::rename_entry,
             files::delete_entry,
             files::open_file,
-            files::open_link,
             files::read_start,
+            files::open_link,
             #[cfg(desktop)]
             device::device_look,
             #[cfg(desktop)]
@@ -112,9 +113,15 @@ pub fn run() {
             places::places,
             places::drive_space,
             search::search_files,
+            shell::open_with_apps,
+            shell::open_with,
+            shell::shell_do,
+            shell::shell_paste,
+            shell::shell_menu,
             sizes::folder_size,
             stops::stop_work,
             tasks::tasks,
+            tasks::load,
             tasks::end_tasks,
             zips::file_on_disk,
             zips::extract_zip,
@@ -122,7 +129,6 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Reckoner")
-            tasks::load,
         .run(|_app, _event| {
             #[cfg(desktop)]
             if let tauri::RunEvent::Exit = _event {

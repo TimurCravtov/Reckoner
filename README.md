@@ -43,11 +43,14 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 - **Selecting and managing:** drag a box over files and folders (`Ctrl` + drag adds more), `Ctrl` + click,
   `Shift` + click and `Ctrl+A`. Make folders, rename, delete (to the recycle bin on a computer), and open a file in the
   app the system has for it — on Windows, each file carries that app's icon on its corner.
-- **Previews:** click a picture (PNG, JPG, GIF, WebP, AVIF, BMP, ICO, SVG) or a PDF to see it on the right. Pictures
-  zoom with the mouse wheel, pan by dragging and double-click to fit; PDFs show clickable sections and links. Turn the
-  panel on or off under **View → Preview on click**.
-- **Search:** filter the open folder as you type, or search across all your folders from Home and across every drive
-  from This PC.
+- **Right-click menus:** on Windows, **Open with** and its apps, cut, copy and paste (also to and from Explorer), copy as
+  path, shortcuts and properties. **Show more options** opens Windows' own full menu, with what other programs add to it.
+- **Previews:** click a picture (PNG, JPG, GIF, WebP, AVIF, BMP, ICO, SVG), video, PDF, web page, or text or source code
+  file to see it on the right. Pictures zoom with the mouse wheel, pan by dragging and double-click to fit; PDFs show
+  clickable sections and links; web pages are shown without scripts or anything from the internet. Turn the panel on or
+  off under **View → Preview on click**.
+- **Search:** find files by name in the open folder and everything inside it, or on all your drives from Home and This PC.
+  Turn on hidden items to search those too.
 - **ZIP files:** open `.zip` files like folders, open or preview files inside them, extract all or only what is selected
   without replacing existing files, and compress files or folders into new ones with live progress.
 - **Views, zoom and folder sizes:** details or large icons per tab, sortable and reorderable columns, `Ctrl` + mouse
@@ -55,12 +58,12 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
   folder shows how much room it takes in the status bar; **View → Folder sizes** counts every folder in the list.
 - **Cloud shortcuts:** Google Drive, OneDrive, Dropbox and iCloud Drive get their own place in the sidebar and on Home
   automatically if their app is installed.
-- **Task manager:** see CPU, memory and disk use of every running program, and end a task when needed.
-- **Island (Windows):** a small pill at the edge of the screen with the time, or the music that plays in any app. Click it
 - **Widgets:** put a clock, CPU and memory graphs, an internet speed test, notes and pinned files and folders on Home. Drag
   them anywhere, resize them by the corner, and right-click one for more. They close up gaps by themselves, unless you
   turn that off under **Add**. The speed test uses Cloudflare's servers and
   only runs when you start it.
+- **Task manager:** see CPU, memory and disk use of every running program, and end a task when needed.
+- **Island (Windows):** a small pill at the edge of the screen with the time, or the music that plays in any app. Click it
   to play, pause, skip or seek, to start your favorite apps, to run your own Go, Python and Bash scripts, and to set Wi-Fi, Bluetooth, sound and brightness. Drag it to any edge of any screen, or onto the **×** to
   remove it; the button beside Reckoner's name or **Settings** brings it back. Its splash can be turned off in **Settings**.
   It hides during full-screen films and games.
@@ -86,6 +89,10 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 | `Ctrl + Shift + N` | New folder |
 | `F2` / `Delete` / `F5` (`Ctrl + R`) | Rename / delete / refresh |
 | `Ctrl + A` | Select all |
+| `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / cut / paste files |
+| `Ctrl + Shift + C` | Copy as path |
+| `Alt + Enter` | Properties |
+| `Shift + F10` | Windows' own full menu |
 | `Ctrl + wheel`, `Ctrl +` `+` / `-` / `0` | Zoom the file list in, out, or back to normal |
 
 ## Android
@@ -122,7 +129,7 @@ For the phone, see [`docs/android.md`](docs/android.md).
 | `src/lib/tasks` | The task manager |
 | `src/lib/platform` | What differs on a phone |
 | `src/lib/settings`, `src/lib/ui` | Theme and options; shared pieces |
-| `src-tauri/src` | The Rust commands (`files.rs`, `places.rs`, `sizes.rs`, `zips.rs`, `search.rs`, `tasks.rs`, `apps.rs`, `ready.rs`, `stops.rs`) |
+| `src-tauri/src` | The Rust commands (`files.rs`, `places.rs`, `sizes.rs`, `zips.rs`, `search.rs`, `tasks.rs`, `pick.rs`, `shell.rs`, `apps.rs`, `ready.rs`, `stops.rs`) |
 | `src-tauri/gen/android` | The Android app |
 | `scripts/` | Tests |
 

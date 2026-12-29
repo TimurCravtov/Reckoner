@@ -38,6 +38,18 @@ pub fn program(path: String) -> Option<App> {
     }
 }
 
+/// The picture of an app by its program, or by the id that one from the Store has. On a thread set up for the shell.
+#[cfg(windows)]
+pub fn icon_of(id: &str) -> Option<Vec<u8>> {
+    if std::path::Path::new(id).is_file() { windows_shell::icon(id) } else { windows_shell::icon(&format!("shell:AppsFolder\\{id}")) }
+}
+
+/// What a program says it is.
+#[cfg(windows)]
+pub fn name_of(program: &str) -> Option<String> {
+    windows_shell::description(program)
+}
+
 #[cfg(windows)]
 mod windows_shell {
     use windows::core::{HSTRING, PWSTR};
@@ -60,7 +72,7 @@ mod windows_shell {
     }
 
     /// What a program says it is, such as "Google Chrome" for chrome.exe.
-    fn description(path: &str) -> Option<String> {
+    pub fn description(path: &str) -> Option<String> {
         let path = HSTRING::from(path);
         // SAFETY: `info` is as long as Windows asks for, and what is found points into it and is read before it goes.
         unsafe {
@@ -116,7 +128,7 @@ mod windows_shell {
         (ok.is_ok() && end > 0).then(|| String::from_utf16_lossy(&text[..end]))
     }
 
-    fn icon(item: &str) -> Option<Vec<u8>> {
+    pub fn icon(item: &str) -> Option<Vec<u8>> {
         // SAFETY: plain calls; the picture is given back once it is read.
         unsafe {
             let item: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(item), None).ok()?;

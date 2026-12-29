@@ -5,6 +5,7 @@
   import { onReveal, takeRevealed } from './lib/backend/reveal'
   import { actions, askDelete, confirmDelete, newFolder, startRename, zoom } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
+  import { act, areReal, copyPaths, isReal, paste, showAll, showProperties } from './lib/explorer/native.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
   import Pane from './lib/explorer/Pane.svelte'
   import TabGhost from './lib/explorer/TabGhost.svelte'
@@ -81,10 +82,18 @@
     const address = () => (view.typed = view.path)
     const search = () => document.querySelector<HTMLInputElement>('.pane.active .search input')?.focus()
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (e.altKey && key === 'Enter') return () => showProperties(view)
     if (e.altKey) {
       return { ArrowLeft: () => view.back(), ArrowRight: () => view.forward(), ArrowUp: () => view.up(), d: address }[key]
     }
     if (e.ctrlKey && e.shiftKey && key === 'n') return newFolder
+    if (e.shiftKey && key === 'F10') return () => showAll(view)
+    if (e.ctrlKey && !e.altKey && ['c', 'x', 'v'].includes(key)) {
+      // Text that is marked in a preview is copied as text.
+      if (key === 'v') return isReal(view) && !e.shiftKey ? () => paste(view) : undefined
+      if (!areReal(view) || String(getSelection())) return
+      return e.shiftKey ? (key === 'c' ? () => copyPaths(view) : undefined) : () => act(view, key === 'x' ? 'cut' : 'copy')
+    }
     if (e.ctrlKey) {
       return {
         t: () => explorer.openTab(),
@@ -111,6 +120,8 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return () => step(key, e.shiftKey)
   }
 
+  const isTyped = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+
   function keydown(e: KeyboardEvent) {
     if (isTyped(e.target) || actions.deleting || actions.menu) return
     const run = shortcut(e)
@@ -120,8 +131,6 @@
   }
 
   // The side buttons of a mouse.
-  const isTyped = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-
   function mouse(e: MouseEvent) {
     if (e.button === 3) explorer.active?.back()
     if (e.button === 4) explorer.active?.forward()
