@@ -21,6 +21,8 @@ const defaults = {
   /** Whether a click on a picture or a PDF shows it on the right. */
   preview: true,
   previewWidth: 380,
+  /** Show Markdown as it is in the file. */
+  rawMarkdown: false,
   /** The folders opened last, the newest first. */
   recent: [] as string[],
   /** The widgets on the main page. */

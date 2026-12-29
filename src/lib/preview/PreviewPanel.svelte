@@ -12,7 +12,8 @@
   import { time } from '../ui/motion'
   import HtmlView from './HtmlView.svelte'
   import ImageView from './ImageView.svelte'
-  import { shownAs } from './kinds'
+  import { isMarkdown, shownAs } from './kinds'
+  import MarkdownView from './MarkdownView.svelte'
   import PdfView from './PdfView.svelte'
   import { preview } from './preview.svelte'
   import TextView from './TextView.svelte'
@@ -20,6 +21,7 @@
 
   const entry = $derived(explorer.active?.selection)
   const shown = $derived(entry && !entry.isDir ? shownAs(entry.name) : null)
+  const markdown = $derived(shown === 'text' && isMarkdown(entry!.name))
   // With the time it was changed, or the old picture would be shown after an edit.
   let src = $state('')
   /** Where the file is. */
@@ -47,6 +49,12 @@
   <div class="body">
     <header>
       <span title={entry?.name}>{entry?.name ?? 'Preview'}</span>
+      {#if markdown}
+        <div class="modes" role="group" aria-label="Show Markdown">
+          <button aria-pressed={!settings.rawMarkdown} onclick={() => (settings.rawMarkdown = false)}>Rendered</button>
+          <button aria-pressed={settings.rawMarkdown} onclick={() => (settings.rawMarkdown = true)}>Raw</button>
+        </div>
+      {/if}
       <button title="Close preview" aria-label="Close preview" onclick={() => preview.close()}><Icon name="close" size={16} /></button>
     </header>
     {#key src}
@@ -58,6 +66,8 @@
         <ImageView {src} name={entry.name} />
       {:else if entry && shown === 'pdf'}
         <PdfView {src} />
+      {:else if entry && markdown && !settings.rawMarkdown}
+        <MarkdownView path={disk} name={entry.name} />
       {:else if entry && shown === 'text'}
         <TextView path={disk} />
       {:else if entry && shown === 'html'}
@@ -124,6 +134,29 @@
     height: 28px;
     padding: 0;
     place-items: center;
+  }
+  .modes {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--bg);
+  }
+  header .modes button {
+    width: auto;
+    height: 22px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  header .modes [aria-pressed='true'] {
+    background: var(--selected);
+    color: var(--text);
   }
   /* The same row of buttons below a picture and a PDF. */
   .body :global(.tools) {

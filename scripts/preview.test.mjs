@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { shownAs } from '../src/lib/preview/kinds.ts'
+import { isMarkdown, shownAs } from '../src/lib/preview/kinds.ts'
+import { htmlOf, slug } from '../src/lib/preview/markdown.ts'
 import { folderAddress, harmless, textOf } from '../src/lib/preview/text.ts'
 import { fitted, held, MOST, WHOLE, zoomedAt } from '../src/lib/preview/panZoom.ts'
 
@@ -17,6 +18,16 @@ test('each kind of file is shown its own way, others not', () => {
   assert.equal(shownAs('a.mp4'), 'video')
   assert.equal(shownAs('a.exe'), null)
   assert.equal(shownAs('png'), null)
+})
+
+test('Markdown becomes a page, with its settings apart and headings that links find', () => {
+  assert.deepEqual(['a.MD', 'b.markdown', 'c.txt', 'md'].map(isMarkdown), [true, true, false, false])
+  assert.match(htmlOf('# Hi\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- [x] done'), /<h1>Hi<\/h1>[^]*<table>[^]*<td>2<\/td>[^]*type="checkbox"/)
+  assert.match(htmlOf('---\r\ntitle: x\r\n---\r\n# Hi'), /^<pre><code>title: x\s*<\/code><\/pre>\s*<h1>Hi/)
+  // Lines are lines where they are not at the start.
+  assert.match(htmlOf('a\n\n---\n\nb'), /<p>a<\/p>\s*<hr>\s*<p>b/)
+  const taken = new Map()
+  assert.deepEqual(['Run the app!', 'Run the app', 'C++ & Žluť', 'snake_case-x'].map((heading) => slug(heading, taken)), ['run-the-app', 'run-the-app-1', 'c--žluť', 'snake_case-x'])
 })
 
 test('text is read in the way it was written', () => {

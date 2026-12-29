@@ -18,6 +18,9 @@ const KINDS: Record<Exclude<Shown, 'pdf'>, string[]> = {
 /** Files known by their whole name. */
 const NAMED = ['readme', 'license', 'licence', 'copying', 'authors', 'changelog', 'makefile', 'dockerfile', 'jenkinsfile', 'gemfile', 'rakefile', 'procfile']
 
+/** Whether it is text that can also be shown the way it is meant to be read. */
+export const isMarkdown = (name: string) => ['md', 'markdown'].includes(ending(name))
+
 /** How a file can be shown, if it can. */
 export function shownAs(name: string): Shown | null {
   // One like ".gitignore" is known by what comes after the dot.

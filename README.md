@@ -47,7 +47,7 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
   path, shortcuts and properties. **Show more options** opens Windows' own full menu, with what other programs add to it.
 - **Previews:** click a picture (PNG, JPG, GIF, WebP, AVIF, BMP, ICO, SVG), video, PDF, web page, or text or source code
   file to see it on the right. Pictures zoom with the mouse wheel, pan by dragging and double-click to fit; PDFs show
-  clickable sections and links; web pages are shown without scripts or anything from the internet. Turn the panel on or
+  clickable sections and links; Markdown is shown rendered or raw; web pages are shown without scripts or anything from the internet. Turn the panel on or
   off under **View → Preview on click**.
 - **Search:** find files by name in the open folder and everything inside it, or on all your drives from Home and This PC.
   Turn on hidden items to search those too.
@@ -137,7 +137,7 @@ For the phone, see [`docs/android.md`](docs/android.md).
 ## Built with
 
 [Tauri 2](https://tauri.app) and Rust, [Svelte 5](https://svelte.dev), [pdf.js](https://mozilla.github.io/pdf.js/) for
-PDF previews, [zip](https://github.com/zip-rs/zip2) for archives, [sysinfo](https://github.com/GuillaumeGomez/sysinfo)
+PDF previews, [marked](https://github.com/markedjs/marked) for Markdown, [zip](https://github.com/zip-rs/zip2) for archives, [sysinfo](https://github.com/GuillaumeGomez/sysinfo)
 for the task manager, [trash](https://github.com/Byron/trash-rs) for the recycle bin on computers,
 [fs4](https://github.com/al8n/fs4-rs) for drive space, and the Windows Shell APIs via `windows-rs` for drive names and
 default-app icons on Windows.
