@@ -71,7 +71,7 @@
       <input
         bind:value={view.query}
         aria-label="Search"
-        placeholder={view.path === HOME ? 'Search your files' : view.path === TASKS ? 'Search tasks' : `Search ${nameOf(view.path)}`}
+        placeholder={view.path === HOME ? 'Search all files' : view.path === TASKS ? 'Search tasks' : `Search ${nameOf(view.path)}`}
         spellcheck="false"
         onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
       />

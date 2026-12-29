@@ -6,6 +6,9 @@
 
   let { view }: { view: View } = $props()
 
+  /** Where a search ends (search.rs). */
+  const MOST = 1000
+
   const count = $derived(view.shown.length)
   const chosen = $derived(view.chosen)
   const folders = $derived(chosen.filter((e) => e.isDir))
@@ -35,7 +38,7 @@
 </script>
 
 <footer>
-  <span>{view.loading ? (view.finding ? `Searching… ${count} found` : 'Loading…') : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
+  <span>{view.searching ? `Searching… ${count} found` : view.loading ? 'Loading…' : view.finding && view.found.length >= MOST ? `The first ${count.toLocaleString()} found. Type more to narrow it down.` : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
   {#if chosen.length}
     <span class="line"></span>
     <span title={total?.skipped ? `At least: ${total.skipped} folders inside could not be read` : undefined}>{chosen.length} {chosen.length === 1 ? 'item' : 'items'} selected · {details}</span>

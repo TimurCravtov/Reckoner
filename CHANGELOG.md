@@ -14,7 +14,7 @@
 - Click a picture or a PDF to see it on the right. Pictures zoom with the mouse wheel; sections and links in a PDF can be clicked.
 - Each file shows the icon of the app that opens it.
 - Open ZIP files like folders, extract them, and compress files into new ones.
-- Search from Home finds files in all your folders, and from This PC on every drive.
+- Search a folder and everything inside it, or all your drives from Home and This PC.
 - A task manager: see what each program takes and end it.
 - An island at the edge of the screen: control your music, start apps, and set Wi-Fi, Bluetooth, sound and brightness
   from anywhere. Drag it to any edge of any screen. Remove it, or only its splash, in Settings.
@@ -24,5 +24,5 @@
 - Win + Alt + E opens Reckoner from anywhere. It now stays in the tray when its window is closed; right-click it there to quit.
 - Zoom in and out with Ctrl + mouse wheel, or Ctrl and +, - or 0.
 - This PC shows your drives and the free space on each.
-- Sort and search a folder, and switch to large icons.
+- Sort a folder, and switch to large icons.
 - Browse, open, rename and delete files and make folders, on computers and Android.

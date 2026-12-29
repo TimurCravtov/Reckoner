@@ -136,6 +136,7 @@ async function locate(view: View, entry: Entry) {
 
 export const entryMenu = (view: View, entry: Entry): Items => [
   { label: 'Open', hint: 'Enter', action: () => explorer.active?.open(entry) },
+  view.query = ''
   ...(view.finding ? [{ label: 'Show in its folder', action: () => locate(view, entry) }] : []),
   { label: 'Open in new tab', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openTab(entry.path) },
   { label: 'Open in split view', disabled: !entry.isDir && (!isZip(entry) || !!view.zip), action: () => explorer.openBeside(entry.path) },

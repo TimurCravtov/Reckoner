@@ -32,10 +32,12 @@
   /** The part of the pane a dragged tab would take. */
   const zone = $derived(tabDrag.drop && 'side' in tabDrag.drop && tabDrag.drop.pane === index ? tabDrag.drop.side : null)
 
-  // From This PC the drives are searched; from Home, the person's own folders.
+  // From Home the person's own folders are searched first, and then all the rest; from a folder, what is inside it.
   const roots = $derived.by(() => {
     const { folders, drives, clouds } = grouped(explorer.places)
-    return [...(view.path === PC ? drives : folders), ...clouds].map((place) => place.path)
+    const paths = (places: typeof folders) => places.map((place) => place.path)
+    if (!isPage(view.path)) return [[view.path]]
+    return view.path === PC ? [paths([...drives, ...clouds])] : [paths([...folders, ...clouds]), paths(drives)]
   })
   $effect(() => view.find(roots))
 

@@ -40,9 +40,9 @@ export const extractZip = (id: number, zip: string, picked: string[], ownFolder:
   invoke<string[] | null>('extract_zip', { id, zip, picked, ownFolder, progress: channel(tell) })
 export const compressFiles = (id: number, paths: string[], tell: (percent: number) => void) =>
   invoke<string[] | null>('compress_files', { id, paths, progress: channel(tell) })
-/** Looks for files by name in these folders and all inside them, and tells what it finds as it goes. */
-export const searchFiles = (id: number, roots: string[], query: string, hidden: boolean, tell: (found: Entry[]) => void) =>
-  invoke<void>('search_files', { id, roots, query, hidden, found: channel(tell) })
+/** Looks for files by name in these folders and all inside them, one group after the other, and tells what it finds as it goes. */
+export const searchFiles = (id: number, groups: string[][], query: string, hidden: boolean, tell: (found: Entry[]) => void) =>
+  invoke<void>('search_files', { id, groups, query, hidden, found: channel(tell) })
 /** Where the file can be read: a copy, if it is in a ZIP. */
 export const fileOnDisk = (path: string) => invoke<string>('file_on_disk', { path })
 

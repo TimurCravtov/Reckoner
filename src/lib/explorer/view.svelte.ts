@@ -24,6 +24,9 @@ export class View {
   query = $state('')
   error = $state('')
   loading = $state(false)
+  /** What the search has found so far, in all the folders it goes through. */
+  found = $state.raw<Entry[]>([])
+  searching = $state(false)
   /** Counts the folders that have come up, and says from which side the last one did. */
   arrivals = $state(0)
   from = $state<'right' | 'left' | 'below'>('below')
@@ -35,13 +38,15 @@ export class View {
 
   path = $derived(this.history[this.at] ?? '')
 
-  /** Whether the list is what a search from one of the app's own pages found, all over the disk. */
-  finding = $derived(isPage(this.path) && this.path !== TASKS && this.path !== SETTINGS && this.query.trim() !== '')
+  /** Whether the list is what a search finds, also in the folders inside. In a ZIP only the open folder is filtered. */
+  finding = $derived(!this.zip && this.path !== TASKS && this.path !== SETTINGS && this.query.trim() !== '')
 
   /** What the list shows: filtered and in order. */
   shown = $derived.by(() => {
-    const query = this.finding ? '' : this.query.trim().toLowerCase()
-    const entries = this.entries.filter((e) => (settings.showHidden || !e.hidden) && e.name.toLowerCase().includes(query))
+    const words = this.query.toLowerCase().split(/\s+/)
+    // What is in the open folder is there at once; the search comes across it again.
+    const all = this.finding ? [...new Map([...this.entries, ...this.found].map((e) => [e.path, e])).values()] : this.entries
+    const entries = all.filter((e) => (settings.showHidden || !e.hidden) && words.every((word) => e.name.toLowerCase().includes(word)))
     if (this.sortKey !== 'size') return sortEntries(entries, this.sortKey, this.ascending)
     // Folders have a size to go by once they are counted.
     const sized = entries.map((e) => (e.isDir ? { ...e, size: folderSizes.known.get(e.path)?.bytes ?? 0 } : e))
@@ -91,7 +96,7 @@ export class View {
   #search = 0
   #sought = ''
   #wait = 0
-  #roots: string[] = []
+  #roots: string[][] = []
   #loaded = ''
 
   constructor(id: number, path: string) {
@@ -165,8 +170,8 @@ export class View {
     }
   }
 
-  /** Searches these folders for what is typed, unless that is what the list already shows. */
-  find(roots: string[], again = false) {
+  /** Searches these folders for what is typed, one group after the other, unless that is what the list already shows. */
+  find(roots: string[][], again = false) {
     const query = this.finding ? this.query.trim() : ''
     const sought = JSON.stringify([query, roots, settings.showHidden])
     if (sought === this.#sought && !again) return
@@ -175,10 +180,9 @@ export class View {
     clearTimeout(this.#wait)
     if (this.#search) stopWork(this.#search)
     this.#search = 0
-    if (!isPage(this.path)) return
-    this.loading = !!query
+    this.searching = !!query
     if (!query) {
-      this.entries = []
+      this.found = []
       return
     }
     // Not at every key.
@@ -186,7 +190,7 @@ export class View {
       const id = (this.#search = workId())
       let found: Entry[] = []
       const show = () => {
-        if (id === this.#search) this.entries = found
+        if (id === this.#search) this.found = found
       }
       try {
         await searchFiles(id, roots, query, settings.showHidden, (more) => {
@@ -200,7 +204,7 @@ export class View {
       }
       if (id === this.#search) {
         this.#search = 0
-        this.loading = false
+        this.searching = false
       }
     }, 200)
   }
@@ -229,7 +233,7 @@ export class View {
       if (request !== this.#request) return
       this.entries = entries
       this.zip = zip
-      if (!another) return
+      if (!another) return this.find(this.#roots, true)
       this.arrivals++
       if (zip) return
       settings.recent = [path, ...settings.recent.filter((p) => p !== path)].slice(0, 8)

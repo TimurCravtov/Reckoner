@@ -180,7 +180,7 @@
                 <div class="cell name" role="gridcell">
                   <EntryIcon {entry} size={18 * scale} />
                   {#if view.renaming === entry.path}<NameInput {view} {entry} />{:else}<span>{entry.name}</span>{/if}
-                  {#if view.finding}<span class="where">{parent(entry.path)}</span>{/if}
+                  {#if view.finding && parent(entry.path) !== view.path}<span class="where">{parent(entry.path)}</span>{/if}
                 </div>
               {:else}
                 <div class={['cell', column]} role="gridcell">{cell(entry, column)}</div>
@@ -196,7 +196,7 @@
     {@render selecting(drag.box)}
   {/if}
 
-  {#if !view.loading && !view.error && !view.shown.length}
+  {#if !view.loading && !view.searching && !view.error && !view.shown.length}
     <p>{view.query ? 'No items match your search.' : 'This folder is empty.'}</p>
   {/if}
 </div>
