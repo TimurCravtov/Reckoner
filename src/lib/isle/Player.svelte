@@ -76,6 +76,8 @@
 <style>
   .player {
     display: grid;
+    flex: 1;
+    align-content: center;
     gap: 8px;
   }
   .about {

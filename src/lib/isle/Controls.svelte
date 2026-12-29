@@ -94,6 +94,7 @@
   }
   .tiles {
     display: flex;
+    flex: 1;
     gap: 6px;
   }
   .tile {
@@ -113,8 +114,8 @@
   .switch {
     display: grid;
     width: 100%;
-    height: 70px;
-    padding: 7px 9px;
+    height: 100%;
+    padding: 6px 9px;
     border-radius: inherit;
     background: none;
     align-content: space-between;
@@ -162,7 +163,7 @@
   }
   .more {
     position: absolute;
-    top: 7px;
+    top: 6px;
     right: 6px;
     display: grid;
     width: 24px;

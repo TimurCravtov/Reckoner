@@ -19,29 +19,20 @@ export type Page = 'home' | 'controls' | 'scripts' | 'apps' | 'outputs'
 
 export interface Mood {
   open: boolean
-  page: Page
   /** A new song has just begun. */
   peeking: boolean
   music: boolean
-  /** Whether the brightness can be set, which takes a line of its own. */
-  dims: boolean
-  /** How many outputs there are to choose from. */
-  outputs: number
-  scripts: number
 }
 
-const OPEN = 336
-const TALLEST = 280
+/** Open, it is as big whatever it shows (and so is `.opened` in Isle.svelte): what does not fit scrolls. */
+const OPEN: Size = { width: 336, height: 196 }
 /** Across the drop it turns into while it is dragged. */
 export const DROP = 64
 
 export const lies = (side: Side) => side === 'top' || side === 'bottom'
 
-export function shapeOf({ open, page, peeking, music, dims, outputs, scripts }: Mood, side: Side): Size {
-  if (open) {
-    const height = { home: music ? 170 : 128, controls: dims ? 196 : 162, scripts: 88 + 30 * Math.min(4, scripts), apps: TALLEST, outputs: Math.min(TALLEST, 56 + 30 * outputs) }
-    return { width: OPEN, height: height[page] }
-  }
+export function shapeOf({ open, peeking, music }: Mood, side: Side): Size {
+  if (open) return OPEN
   if (peeking && music) return { width: 330, height: 52 }
   if (!lies(side)) return music ? { width: 36, height: 82 } : { width: 38, height: 122 }
   return music ? { width: 216, height: 34 } : { width: 204, height: 32 }
@@ -58,7 +49,7 @@ const between = (value: number, least: number, most: number) => (most < least ? 
 
 /** How far along its side the middle is. Not so near a corner that it could not open there. */
 export function along({ side, at }: Spot, area: Size): number {
-  const [length, most] = lies(side) ? [area.width, OPEN] : [area.height, TALLEST]
+  const [length, most] = lies(side) ? [area.width, OPEN.width] : [area.height, OPEN.height]
   return between(at * length, most / 2 + 32, length - most / 2 - 32)
 }
 

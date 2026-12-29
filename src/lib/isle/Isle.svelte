@@ -75,7 +75,7 @@
   /** Whether the window has all of the screen it belongs on. It does, but for when it goes to another. */
   const full = $derived(area.width > 0 && innerWidth >= area.width - 2 && innerHeight >= area.height - 2)
 
-  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, page, peeking, music: !!(open ? music : song), dims: device?.brightness != null, outputs: device?.outputs.length ?? 0, scripts: scripts.length }, spot.side))
+  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, peeking, music: !!song }, spot.side))
   let shape = $state.raw<Size>({ width: 0, height: 0 })
   /** As `shape`, but nothing runs again when it changes. */
   let shapeNow: Size = { width: 0, height: 0 }
@@ -494,7 +494,7 @@
         <button class="pill" onclick={() => turn('controls')}>Back</button>
         {@render collapse()}
       </header>
-      <div class="choices short">
+      <div class="choices">
         {#each device?.outputs ?? [] as output (output.id)}
           <button class={{ there: output.current }} onclick={() => attempt(useOutput(output.id), () => turn('controls'))}>
             <span>{output.name}</span>
@@ -918,7 +918,7 @@
     pointer-events: none;
     scale: 1.3;
   }
-  /* As wide as it will be from the start, so that nothing in it moves about while the shape grows. */
+  /* As big as it will be from the start, so that nothing in it moves about while the shape grows. */
   .opened {
     top: 0;
     left: 50%;
@@ -926,7 +926,8 @@
     flex-direction: column;
     gap: 10px;
     width: 336px;
-    padding: 14px 16px 0;
+    height: 196px;
+    padding: 14px 16px 12px;
     filter: blur(10px);
     opacity: 0;
     pointer-events: none;
@@ -1036,14 +1037,16 @@
   }
   .day {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
   }
   .day strong {
-    font-size: 24px;
+    font-size: 30px;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
-    line-height: 28px;
+    line-height: 34px;
   }
   .day span {
     font-size: 12px;
@@ -1089,8 +1092,9 @@
     justify-content: space-between;
     gap: 7px;
   }
+  /* At the bottom, however little there is above it. */
   footer {
-    margin-top: -2px;
+    margin-top: auto;
     font-size: 11px;
   }
   header strong {
@@ -1155,18 +1159,13 @@
   }
   .choices {
     display: grid;
-    height: 236px;
+    flex: 1;
+    min-height: 0;
     margin: 0 -8px;
-    padding-bottom: 12px;
     overflow: auto;
     align-content: start;
     scrollbar-color: rgb(255 255 255 / 0.3) transparent;
     scrollbar-width: thin;
-  }
-  .choices.short {
-    height: auto;
-    max-height: 224px;
-    padding-bottom: 0;
   }
   .choices button {
     display: flex;
