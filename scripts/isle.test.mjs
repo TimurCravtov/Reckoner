@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { along, appName, clock, shapeOf, spotAt, touching, windowFor } from '../src/lib/isle/shape.ts'
 import { daysBetween, daysOf, weekStart } from '../src/lib/isle/month.ts'
+import { ICONS } from '../src/lib/isle/icons.ts'
+import { add, ALL, COLUMNS, MOST, ownFrom, put, ROWS, WIDGETS } from '../src/lib/isle/own.ts'
 import { brightnessOf, dimFor, inkOn, styleFrom, TABS, tabsOf, USUAL } from '../src/lib/isle/style.ts'
 
 const area = { width: 1920, height: 1032 }
@@ -61,6 +63,67 @@ test('its tabs keep their order, new ones come last, and one always stays', () =
   assert.deepEqual(tabs({ tabs: ['calendar', 'calendar', 'nonsense', 7], hidden: ['controls', 'nonsense'] }), ['calendar', 'home', 'scripts'])
   assert.deepEqual(tabs({ tabs: 'home', hidden: [...TABS] }), [...TABS])
   assert.deepEqual(tabs({ hidden: ['home', 'controls', 'scripts'] }), ['calendar'])
+})
+
+test('widgets never overlap or stick out, all fit that have the room, and one goes where it is dragged', () => {
+  const area = (widgets) => widgets.reduce((sum, widget) => sum + WIDGETS[widget].size[0] * WIDGETS[widget].size[1], 0)
+  const squares = ({ widget, x, y }) => {
+    const [width, height] = WIDGETS[widget].size
+    return Array.from({ length: width * height }, (_, n) => [x + (n % width), y + Math.floor(n / width)])
+  }
+  const sound = (places) => {
+    const all = places.flatMap(squares)
+    assert.ok(all.every(([x, y]) => x >= 0 && y >= 0 && x < COLUMNS && y < ROWS))
+    assert.equal(new Set(all.map(String)).size, all.length)
+  }
+  let seed = 7
+  const random = (below) => Math.floor((((seed = (seed * 48271) % 2147483647) / 2147483647) * below))
+  let refused = 0
+  for (let i = 0; i < 3000; i++) {
+    const some = ALL.map((widget) => [random(1e6), widget]).sort((a, b) => a[0] - b[0]).slice(0, 1 + random(8)).map(([, widget]) => widget)
+    // One that is a whole line and one that is two lines high cannot go together.
+    const clash = some.some((w) => WIDGETS[w].size[0] === COLUMNS) && some.some((w) => WIDGETS[w].size[1] === ROWS)
+    let places = some.reduce((places, widget) => places && add(places, widget), [])
+    assert.equal(!!places, area(some) <= COLUMNS * ROWS && !clash, some.join())
+    if (!places) continue
+    sound(places)
+    assert.deepEqual(places.map((p) => p.widget), some)
+    const widget = some[random(some.length)]
+    const to = { widget, x: random(COLUMNS + 1 - WIDGETS[widget].size[0]), y: random(ROWS + 1 - WIDGETS[widget].size[1]) }
+    const moved = put(places, to.widget, to.x, to.y)
+    if (!moved) {
+      refused++
+      continue
+    }
+    sound(moved)
+    assert.deepEqual(moved.map((p) => p.widget), some)
+    assert.deepEqual(moved.find((p) => p.widget === widget), to)
+    // To free squares, nothing else moves.
+    const others = places.filter((p) => p.widget !== widget)
+    const free = squares(to).every((square) => !others.flatMap(squares).some((other) => String(other) === String(square)))
+    if (free) assert.deepEqual(moved.filter((p) => p.widget !== widget), others)
+  }
+  assert.ok(refused < 300, String(refused))
+  assert.equal(add([{ widget: 'clock', x: 0, y: 0 }], 'clock'), null)
+  // Dropped on another, they change places.
+  assert.deepEqual(put([{ widget: 'music', x: 0, y: 0 }, { widget: 'apps', x: 0, y: 1 }], 'music', 0, 1), [{ widget: 'music', x: 0, y: 1 }, { widget: 'apps', x: 0, y: 0 }])
+  // Dragged past the edge, it stays inside.
+  assert.deepEqual(put([{ widget: 'cpu', x: 0, y: 0 }], 'cpu', 9, -4), [{ widget: 'cpu', x: 3, y: 0 }])
+})
+
+test('saved tabs of one\'s own are taken over, but nothing in them that makes no sense', () => {
+  const good = { id: 'own-a1', name: 'Work', icon: 'coffee', widgets: [{ widget: 'clock', x: 2, y: 1 }, { widget: 'timer', x: 0, y: 0 }], note: 'Hi' }
+  assert.deepEqual(ownFrom([good]), [good])
+  assert.deepEqual(ownFrom([{ id: 'own-b', icon: 'toString', widgets: [{ widget: 'music', x: 'a', y: 0 }, { widget: 'music' }, 7, null, { widget: 'nonsense' }, { widget: 'month', x: 0, y: 0 }, { widget: 'cpu', x: 99, y: 1 }], note: 5 }]), [
+    { id: 'own-b', name: '', icon: 'star', widgets: [{ widget: 'music', x: 0, y: 0 }, { widget: 'cpu', x: 3, y: 1 }], note: '' },
+  ])
+  assert.deepEqual(ownFrom([null, 3, { id: 'home' }, { id: 'own-<b>' }, good, good]), [good])
+  assert.equal(ownFrom(Array.from({ length: 9 }, (_, i) => ({ id: 'own-' + i }))).length, MOST)
+  assert.deepEqual(ownFrom('x'), [])
+  assert.deepEqual(ownFrom([{ ...good, widgets: ['music', 'cpu'] }])[0].widgets, [{ widget: 'music', x: 0, y: 0 }, { widget: 'cpu', x: 0, y: 1 }])
+  assert.deepEqual(tabsOf(styleFrom({ own: [good], tabs: ['own-a1', 'own-gone', 'home'], hidden: ['controls', 'calendar'] })), ['own-a1', 'home', 'scripts'])
+  assert.deepEqual(tabsOf(styleFrom({ own: [good], hidden: [...TABS] })), ['own-a1'])
+  assert.ok(Object.values(ICONS).every((path) => /^M[-\d.\sa-zA-Z]+$/.test(path)))
 })
 
 test('a month is six weeks from the day a week begins with', () => {

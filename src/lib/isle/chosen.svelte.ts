@@ -1,5 +1,6 @@
 // The island's look as it is now. The island and the window with its settings both have this, and tell each other.
-import { styleFrom, USUAL, type Style } from './style'
+import type { OwnId, OwnTab } from './own'
+import { styleFrom, USUAL, type Style, type Tab } from './style'
 
 const KEY = 'isle-style'
 
@@ -19,6 +20,8 @@ export function restyle(change: Partial<Style>) {
   Object.assign(style, change)
   localStorage.setItem(KEY, JSON.stringify(style))
 }
+
+export const changeOwn = (id: OwnId, to: Partial<OwnTab>) => restyle({ own: style.own.map((tab) => (tab.id === id ? { ...tab, ...to } : tab)) })
 
 const EDITING = 'isle-settings'
 
@@ -45,6 +48,21 @@ export function onEditing(tell: (on: boolean) => void) {
     stop.abort()
     channel.close()
   }
+}
+
+const SHOW = 'isle-show'
+
+/** Asks the island to turn to a tab. */
+export function showTab(tab: Tab) {
+  const channel = new BroadcastChannel(SHOW)
+  channel.postMessage(tab)
+  channel.close()
+}
+
+export function onShow(tell: (tab: Tab) => void) {
+  const channel = new BroadcastChannel(SHOW)
+  channel.onmessage = (e) => tell(e.data)
+  return () => channel.close()
 }
 
 // This only comes from other windows.

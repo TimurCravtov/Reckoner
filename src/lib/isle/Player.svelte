@@ -5,13 +5,15 @@
   interface Props {
     music: Music
     cover: string
+    /** Without the line that tells how far it is. */
+    brief?: boolean
     /** What is now so, before the app itself says it. */
     onchange: (now: Partial<Music>) => void
     /** The app was asked, so it is worth looking again. */
     onasked: () => void
   }
 
-  let { music, cover, onchange, onasked }: Props = $props()
+  let { music, cover, brief = false, onchange, onasked }: Props = $props()
 
   /** Where the pointer holds the knob, until it is let go. */
   let held = $state<number | null>(null)
@@ -53,7 +55,7 @@
       <button aria-label="Next" disabled={!music.next} onclick={() => press('next')}><svg viewBox="0 0 24 24"><path d="M5 6.2v11.6c0 .9 1 1.4 1.7.9l8.3-5.8a1.1 1.1 0 0 0 0-1.8L6.7 5.3C6 4.8 5 5.3 5 6.2z" /><rect x="16.9" y="5" width="2.6" height="14" rx="1.2" /></svg></button>
     </div>
   </div>
-  {#if music.length}
+  {#if music.length && !brief}
     <div class="time">
       <span>{clock(at)}</span>
       <input

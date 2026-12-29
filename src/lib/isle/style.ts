@@ -1,12 +1,16 @@
 // How the person wants the island to look. Nothing here knows about the page, so it can be tested on its own.
 
+import { ownFrom, type OwnId, type OwnTab } from './own.ts'
+
+/** Those that are always there; the person can make others. */
 export const TABS = ['home', 'controls', 'calendar', 'scripts'] as const
-export type Tab = (typeof TABS)[number]
+export type Tab = (typeof TABS)[number] | OwnId
 
 export interface Style {
   /** All of them, in their order. It opens with the first that is not hidden. */
   tabs: Tab[]
   hidden: Tab[]
+  own: OwnTab[]
   /** As in "#000000". Its text is dark on a light one. */
   background: string
   /** How much of what is behind it shows through, in percent. */
@@ -30,7 +34,7 @@ export interface Style {
   splash: boolean
 }
 
-export const USUAL: Style = { tabs: [...TABS], hidden: [], background: '#000000', transparency: 0, cover: 35, darken: 80, accent: '#b8d0e9', apps: 6, size: 100, date: true, music: true, songs: true, splash: true }
+export const USUAL: Style = { tabs: [...TABS], hidden: [], own: [], background: '#000000', transparency: 0, cover: 35, darken: 80, accent: '#b8d0e9', apps: 6, size: 100, date: true, music: true, songs: true, splash: true }
 
 /** From, to, and in steps of. With more, its text could not be read on a window, or with a cover, of the same colour. */
 export const LIMITS = { transparency: [0, 70, 5], cover: [0, 50, 5], darken: [0, 100, 5], apps: [0, 10, 1], size: [80, 140, 5] } as const
@@ -48,13 +52,15 @@ export function styleFrom(saved: unknown): Style {
     const colour = from[key]
     if (typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour)) style[key] = colour.toLowerCase()
   }
-  const listed = (value: unknown) => (Array.isArray(value) ? TABS.filter((tab) => value.includes(tab)).sort((a, b) => value.indexOf(a) - value.indexOf(b)) : [])
+  style.own = ownFrom(from.own)
+  const all: Tab[] = [...TABS, ...style.own.map((tab) => tab.id)]
+  const listed = (value: unknown) => (Array.isArray(value) ? all.filter((tab) => value.includes(tab)).sort((a, b) => value.indexOf(a) - value.indexOf(b)) : [])
   // One that is newer than what was saved comes last.
   const tabs = listed(from.tabs)
-  if (tabs.length) style.tabs = [...tabs, ...TABS.filter((tab) => !tabs.includes(tab))]
+  style.tabs = [...tabs, ...all.filter((tab) => !tabs.includes(tab))]
   const hidden = listed(from.hidden)
   // One always stays.
-  if (hidden.length < TABS.length) style.hidden = hidden
+  if (hidden.length < all.length) style.hidden = hidden
   return style
 }
 

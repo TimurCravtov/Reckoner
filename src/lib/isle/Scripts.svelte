@@ -4,12 +4,14 @@
 
   interface Props {
     paths: string[]
+    /** Narrow: only their names. */
+    brief?: boolean
     onrun: (path: string) => void
     onremove: (path: string) => void
     onadd: () => void
   }
 
-  let { paths, onrun, onremove, onadd }: Props = $props()
+  let { paths, brief = false, onrun, onremove, onadd }: Props = $props()
 
   const scripts = $derived(
     paths.map((path) => {
@@ -27,14 +29,14 @@
           <button class="run" title="Run {path}" onclick={() => onrun(path)}>
             <span class="kind">{kind}</span>
             <span class="name">{name}</span>
-            <small>{folder}</small>
+            {#if !brief}<small>{folder}</small>{/if}
           </button>
           <button class="remove" title="Take it off this list" aria-label="Take {name} off this list" onclick={() => onremove(path)}><Icon name="close" size={13} /></button>
         </div>
       {/each}
     </div>
   {/if}
-  <button class="add" onclick={onadd}><span class="kind">+</span> {scripts.length ? 'Add scripts' : 'Add Go, Python or Bash scripts'}</button>
+  <button class="add" onclick={onadd}><span class="kind">+</span> {scripts.length || brief ? 'Add scripts' : 'Add Go, Python or Bash scripts'}</button>
 </div>
 
 <style>

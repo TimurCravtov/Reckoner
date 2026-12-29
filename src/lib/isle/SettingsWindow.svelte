@@ -9,7 +9,10 @@
   import { moved, reorder } from '../ui/reorder'
   import { holdEditing, restyle, style } from './chosen.svelte'
   import { inkOn, LIMITS, tabsOf, USUAL, type Tab } from './style'
-  import { TAB } from './tabs'
+  import { ICONS } from './icons'
+  import { MOST, type OwnId } from './own'
+  import TabBuilder from './TabBuilder.svelte'
+  import { about } from './tabs'
   import { followIsland, island } from './there.svelte'
 
   const BACKGROUNDS = [USUAL.background, '#141414', '#262626', '#101a26', '#12211a', '#241318', '#1d1530', '#f2f2f2']
@@ -34,7 +37,19 @@
   onMount(followIsland)
   onMount(holdEditing)
 
-  const usual = $derived((Object.keys(USUAL) as (keyof typeof USUAL)[]).every((key) => String(style[key]) === String(USUAL[key])))
+  // Tabs are more than looks: what the person made is not thrown away with them.
+  const { tabs: _tabs, hidden: _hidden, own: _own, ...LOOK } = USUAL
+  const usual = $derived((Object.keys(LOOK) as (keyof typeof LOOK)[]).every((key) => style[key] === LOOK[key]))
+
+  /** The tab that is being made or changed. */
+  let building = $state<OwnId | null>(null)
+  const built = $derived(style.own.find((tab) => tab.id === building))
+
+  function create() {
+    const id: OwnId = `own-${Date.now().toString(36)}`
+    restyle({ own: [...style.own, { id, name: '', icon: 'star', widgets: [], note: '' }], tabs: [...style.tabs, id] })
+    building = id
+  }
 
   const move = (from: number, to: number) => restyle({ tabs: moved(style.tabs, from, to) })
   const toggle = (tab: Tab) => restyle({ hidden: style.hidden.includes(tab) ? style.hidden.filter((t) => t !== tab) : [...style.hidden, tab] })
@@ -81,6 +96,9 @@
 </header>
 
 <main>
+  {#if built}
+  <TabBuilder tab={built} ondone={() => (building = null)} />
+  {:else}
   {#if island.on !== null}
     <Switch label="Show the island" note="Drag it to any edge of any screen" on={island.on} onclick={() => turnIsle(!island.on)} />
   {/if}
@@ -89,15 +107,19 @@
   <p>It opens on the first one. Drag them, or use the arrows, to change their order.</p>
   {#each style.tabs as tab, at (tab)}
     {const on = $derived(!style.hidden.includes(tab))}
+    {const { name, note, icon } = $derived(about(tab, style.own))}
+    {const mine = $derived(style.own.find(({ id }) => id === tab))}
     <div class="tab" {@attach reorder('isle-tab', at, move)} animate:flip={{ duration: animations ? 220 : 0 }}>
-      <svg viewBox="0 0 24 24"><path d={TAB[tab].icon} /></svg>
-      <Switch label={TAB[tab].name} note={TAB[tab].note} {on} disabled={on && tabsOf(style).length === 1} onclick={() => toggle(tab)} />
+      <svg viewBox="0 0 24 24"><path d={icon} /></svg>
+      <Switch label={name} {note} {on} disabled={on && tabsOf(style).length === 1} onclick={() => toggle(tab)} />
+      {#if mine}<button class="edit" title="Change this tab" aria-label="Change {name}" onclick={() => (building = mine.id)}><svg viewBox="0 0 24 24"><path d={ICONS.pencil} /></svg></button>{/if}
       <span class="arrows">
-        <button title="Move up" aria-label="Move {TAB[tab].name} up" disabled={!at} onclick={() => move(at, at - 1)}><Icon name="chevronUp" size={13} /></button>
-        <button title="Move down" aria-label="Move {TAB[tab].name} down" disabled={at === style.tabs.length - 1} onclick={() => move(at, at + 1)}><Icon name="chevronDown" size={13} /></button>
+        <button title="Move up" aria-label="Move {name} up" disabled={!at} onclick={() => move(at, at - 1)}><Icon name="chevronUp" size={13} /></button>
+        <button title="Move down" aria-label="Move {name} down" disabled={at === style.tabs.length - 1} onclick={() => move(at, at + 1)}><Icon name="chevronDown" size={13} /></button>
       </span>
     </div>
   {/each}
+  <button class="reset new" disabled={style.own.length >= MOST} title={style.own.length >= MOST ? `You can make ${MOST} of your own` : undefined} onclick={create}><Icon name="plus" size={13} /> New tab</button>
 
   <h2>Background</h2>
   {@render colours('background', 'Background colour', 'Text turns dark on a light one', BACKGROUNDS)}
@@ -133,7 +155,8 @@
     onclick={() => restyle({ splash: !style.splash })}
   />
 
-  <button class="reset" disabled={usual} onclick={() => restyle(USUAL)}>Back to the usual look</button>
+  <button class="reset" disabled={usual} onclick={() => restyle(LOOK)}>Back to the usual look</button>
+  {/if}
 </main>
 
 <style>
@@ -192,6 +215,7 @@
   .tab:global([data-over]) {
     border-color: var(--accent);
   }
+  .edit svg,
   .tab > svg {
     flex: none;
     width: 17px;
@@ -206,6 +230,17 @@
     margin: 0;
     border: none;
     background: none;
+  }
+  .tab > .edit {
+    display: grid;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    place-items: center;
+  }
+  .tab > .edit:enabled:hover {
+    background: var(--hover);
   }
   .arrows {
     display: grid;
@@ -312,5 +347,11 @@
     padding: 0 14px;
     border-color: var(--line);
     background: var(--panel);
+  }
+  .new {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
   }
 </style>

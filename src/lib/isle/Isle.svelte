@@ -10,14 +10,17 @@
   import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
-  import { onEditing, style } from './chosen.svelte'
+  import { changeOwn, onEditing, onShow, style } from './chosen.svelte'
   import Calendar from './Calendar.svelte'
   import Controls from './Controls.svelte'
+  import Own from './Own.svelte'
+  import { has, type Widget } from './own'
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
   import { DROP, lies, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
   import { brightnessOf, dimFor, inkOn, partsOf, tabsOf } from './style'
-  import { TAB } from './tabs'
+  import { about } from './tabs'
+  import { onOver } from './timer.svelte'
 
   const build = $derived<Build>({ scale: style.size / 100, apps: style.apps, date: style.date })
   /** Which way it goes when it collapses: to its side. */
@@ -33,6 +36,7 @@
   let open = $state(false)
   const tabs = $derived(tabsOf(style))
   let page = $state<Page>(tabsOf(style)[0]!)
+  const own = $derived(style.own.find((tab) => tab.id === page))
   let peeking = $state(false)
   let now = $state(new Date())
   /** Closed, it shows the time again once the music has been paused for a while. */
@@ -300,12 +304,17 @@
     device = await lookAtDevice().catch(() => device)
   }
 
+  /** Where the list of apps was opened from. */
+  let back = $state<Page>('home')
+
   function turn(to: Page) {
+    if (to === 'apps') back = page
     page = to
     failed = ''
   }
 
-  const onDevice = $derived(page === 'controls' || page === 'outputs')
+  const OF_DEVICE: Widget[] = ['volume', 'brightness', 'wifi', 'bluetooth', 'microphone', 'battery']
+  const onDevice = $derived(page === 'controls' || page === 'outputs' || !!own?.widgets.some(({ widget }) => OF_DEVICE.includes(widget)))
   $effect(() => {
     if (open && onDevice) untrack(readDevice)
   })
@@ -423,9 +432,19 @@
     before = tabs
     untrack(() => {
       if (added && editing) turn(added)
-      else if (style.hidden.some((tab) => tab === page)) turn(tabs[0]!)
+      else if (page !== 'apps' && page !== 'outputs' && !tabs.includes(page)) turn(tabs[0]!)
     })
   })
+
+  // The tab that is being made or changed.
+  onMount(() => onShow((tab) => editing && tabs.includes(tab) && turn(tab)))
+
+  onMount(() =>
+    onOver(() => {
+      const shown = style.own.find((tab) => has(tab.widgets, 'timer') && tabs.includes(tab.id))
+      if (shown && phase === 'stuck') present(shown.id, 5000)
+    }),
+  )
 
   function settle() {
     openIsleSettings()
@@ -481,6 +500,16 @@
     localStorage.setItem('isle-apps', JSON.stringify(chosen))
   }
 </script>
+
+{#snippet line()}
+  <div class="apps">
+    <button title="Reckoner" aria-label="Reckoner" onclick={() => (openReckoner(), shut())}><span class="logo"><Logo /></span></button>
+    {#each apps as app (app.path)}
+      <button title={app.name} aria-label={app.name} onclick={() => start(app)}><AppIcon path={app.path} size={24} /></button>
+    {/each}
+    <button class="more" title="Choose apps" aria-label="Choose apps" onclick={() => turn('apps')}>+</button>
+  </div>
+{/snippet}
 
 {#snippet collapse()}
   <button class="pill fold" title="Collapse" aria-label="Collapse" onclick={shut}><Icon name={FOLD[spot.side]} size={14} /></button>
@@ -555,7 +584,7 @@
       <header>
         <strong>Apps on the island</strong>
         <span>{apps.length} of {style.apps}</span>
-        <button class="pill" onclick={() => turn('home')}>Done</button>
+        <button class="pill" onclick={() => turn(back)}>Done</button>
         {@render collapse()}
       </header>
       <div class="choices">
@@ -588,6 +617,26 @@
         {#if device}<Controls {device} {wishes} onset={set} onoutputs={() => turn('outputs')} onsettings={(what) => attempt(openSettings(what), shut)} />{/if}
       {:else if page === 'calendar'}
         <Calendar {now} {open} />
+      {:else if own}
+        <Own
+          tab={own}
+          {now}
+          {open}
+          {music}
+          {cover}
+          {device}
+          {wishes}
+          {scripts}
+          apps={line}
+          onset={set}
+          onmusic={(now) => (music &&= { ...music, ...now })}
+          onasked={() => setTimeout(update, 250)}
+          onrun={(path) => attempt(runScript(path), shut)}
+          onscripts={keepScripts}
+          onadd={addScripts}
+          onsettings={settle}
+          onwidgets={(widgets) => changeOwn(own.id, { widgets })}
+        />
       {:else if page === 'scripts'}
         <Scripts paths={scripts} onrun={(path) => attempt(runScript(path), shut)} onremove={(path) => keepScripts(scripts.filter((p) => p !== path))} onadd={addScripts} />
       {:else}
@@ -596,21 +645,16 @@
         {:else}
           <div class="day"><strong>{time}</strong><span>{day}</span></div>
         {/if}
-        <div class="apps">
-          <button title="Reckoner" aria-label="Reckoner" onclick={() => (openReckoner(), shut())}><span class="logo"><Logo /></span></button>
-          {#each apps as app (app.path)}
-            <button title={app.name} aria-label={app.name} onclick={() => start(app)}><AppIcon path={app.path} size={24} /></button>
-          {/each}
-          <button class="more" title="Choose apps" aria-label="Choose apps" onclick={() => turn('apps')}>+</button>
-        </div>
+        {@render line()}
       {/if}
       <footer>
         <div class={['tabs', { alone: tabs.length < 2 }]} role="tablist">
           {#each tabs as tab (tab)}
-            <button role="tab" title={TAB[tab].name} aria-label={TAB[tab].name} aria-selected={page === tab} onclick={() => turn(tab)}><svg viewBox="0 0 24 24"><path d={TAB[tab].icon} /></svg></button>
+            {const { name, icon } = $derived(about(tab, style.own))}
+            <button role="tab" title={name} aria-label={name} aria-selected={page === tab} onclick={() => turn(tab)}><svg viewBox="0 0 24 24"><path d={icon} /></svg></button>
           {/each}
         </div>
-        <span role="status" title={failed || (page === 'controls' && battery) || day}>{failed || (page === 'controls' ? battery && `${device?.battery}%${device?.charging ? ' ⚡\uFE0E' : ''}` : (page === 'home' && !music) ? '' : time)}</span>
+        <span role="status" title={failed || (page === 'controls' && battery) || day}>{failed || (page === 'controls' && tabs.length < 5 ? battery && `${device?.battery}%${device?.charging ? ' ⚡\uFE0E' : ''}` : tabs.length > 4 || (page === 'home' && !music) ? '' : time)}</span>
         <!-- What went wrong needs the room. -->
         {#if !failed}
           <button class="pill fold" title="Island settings" aria-label="Island settings" onclick={settle}><svg class="gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 14.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
@@ -1194,6 +1238,7 @@
     font-size: 13px;
   }
   .pill {
+    flex: none;
     height: 20px;
     padding: 0 8px;
     border-radius: 10px;
@@ -1227,6 +1272,7 @@
   }
   .tabs {
     display: flex;
+    min-width: 0;
     gap: 2px;
     padding: 2px;
     border-radius: 12px;
@@ -1238,6 +1284,7 @@
   .tabs button {
     display: grid;
     width: 26px;
+    min-width: 0;
     height: 20px;
     padding: 0;
     border-radius: 10px;

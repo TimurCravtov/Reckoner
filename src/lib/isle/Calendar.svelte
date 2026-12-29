@@ -8,9 +8,11 @@
     now: Date
     /** Each time the island opens, it begins with today. */
     open: boolean
+    /** Only the days. */
+    brief?: boolean
   }
 
-  let { now, open }: Props = $props()
+  let { now, open, brief = false }: Props = $props()
 
   const first = weekStart(Intl.DateTimeFormat().resolvedOptions().locale)
   const away = new Intl.RelativeTimeFormat([], { numeric: 'auto' })
@@ -57,8 +59,8 @@
   }
 </script>
 
-<div class="calendar" onwheel={wheel}>
-  <div class="about">
+<div class={['calendar', { brief }]} onwheel={wheel}>
+  {#if !brief}<div class="about">
     <span>{day.toLocaleDateString([], { weekday: 'long' })}</span>
     <strong>{day.getDate()}</strong>
     <span class="away">{away.format(daysBetween(new Date(today), day), 'day')}</span>
@@ -67,7 +69,7 @@
       <button class="month" title="Back to today" aria-live="polite" onclick={reset}>{shown.toLocaleDateString([], { month: 'short', year: 'numeric' })}</button>
       <button title="Next month" aria-label="Next month" onclick={() => go(1)}><Icon name="chevron" size={13} /></button>
     </div>
-  </div>
+  </div>{/if}
   {#key shown.getTime()}
     <div class="days" style:--from={forward ? '10px' : '-10px'}>
       {#each days.slice(0, 7) as date (date.getDay())}
@@ -76,6 +78,7 @@
       {#each days as date (date.getTime())}
         <button
           class={{ other: date.getMonth() !== shown.getMonth(), today: date.toDateString() === today, picked: date.getTime() === picked?.getTime() }}
+          title={brief ? `${date.toLocaleDateString([], { dateStyle: 'long' })}, ${away.format(daysBetween(new Date(today), date), 'day')}` : undefined}
           aria-label={date.toLocaleDateString([], { dateStyle: 'full' })}
           aria-current={date.toDateString() === today ? 'date' : undefined}
           onclick={() => pick(date)}>{date.getDate()}</button
@@ -142,6 +145,13 @@
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     text-align: center;
+  }
+  .brief .days {
+    flex: 1;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .brief .days button {
+    margin: 0;
   }
   @keyframes turn {
     from {

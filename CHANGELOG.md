@@ -19,6 +19,7 @@
 - A task manager: see what each program takes and end it.
 - An island at the edge of the screen: control your music, start apps, and set Wi-Fi, Bluetooth, sound and brightness
   from anywhere. Drag it to any edge of any screen.
+- Make your own tabs for the island: pick a name, an icon and widgets such as a timer, a note, the volume or CPU use.
 - A calendar on the island. Its tabs can be hidden and put in another order in Island settings.
 - Island settings, in a window of their own: background, transparency, accent colour, size, number of apps and more. Right-click the island.
 - Run your own Go, Python and Bash scripts from the island with a click.
