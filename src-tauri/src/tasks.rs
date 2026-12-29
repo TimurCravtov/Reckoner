@@ -11,6 +11,10 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 #[derive(Default)]
 pub struct Watch(Mutex<Option<Watched>>);
 
+/// For the widgets, which look at other times than the task manager.
+#[derive(Default)]
+pub struct LoadWatch(Watch);
+
 /// Kept between looks: how busy something is can only be told from two of them.
 struct Watched {
     system: System,
@@ -60,6 +64,14 @@ pub struct Task {
     memory: u64,
     /// Bytes read and written each second.
     disk: u64,
+}
+
+/// The computer as a whole.
+#[derive(Serialize)]
+pub struct Load {
+    cpu: f32,
+    memory: u64,
+    memory_total: u64,
 }
 
 #[derive(Serialize)]
@@ -152,6 +164,28 @@ fn cores() -> f64 {
     std::thread::available_parallelism().map_or(1, |n| n.get()) as f64
 }
 
+/// How busy all of the computer was in the last `seconds`, in percent.
+fn whole(system: &System, used: &HashMap<u32, Used>, idle: &mut Option<f64>, seconds: f64) -> f32 {
+    // Number 0 is no task: it stands for the time in which nothing is done. What Windows' counter of idle time says, which
+    // sysinfo goes by, is far too low on a processor that keeps changing its speed.
+    let Some(now) = used.get(&0).filter(|_| cfg!(windows)) else { return system.global_cpu_usage() };
+    let share = idle.map_or(1.0, |then| (now.busy - then) / (seconds * 1000.0 * cores()));
+    *idle = Some(now.busy);
+    (100.0 * (1.0 - share)).clamp(0.0, 100.0) as f32
+}
+
+fn look_at_load(watched: &mut Watched) -> Load {
+    let Watched { system, at, idle, .. } = watched;
+    if !cfg!(windows) {
+        system.refresh_cpu_usage();
+    }
+    system.refresh_memory();
+    let used = if cfg!(windows) { used(system) } else { HashMap::new() };
+    let seconds = at.elapsed().as_secs_f64().max(0.001);
+    *at = Instant::now();
+    Load { cpu: whole(system, &used, idle, seconds), memory: system.used_memory(), memory_total: system.total_memory() }
+}
+
 fn look(watched: &mut Watched) -> Tasks {
     let Watched { system, at, before, idle } = watched;
     if !cfg!(windows) {
@@ -167,15 +201,7 @@ fn look(watched: &mut Watched) -> Tasks {
     let used = used(system);
     let seconds = at.elapsed().as_secs_f64().max(0.001);
     *at = Instant::now();
-    // Number 0 is no task: it stands for the time in which nothing is done. What Windows' counter of idle time says, which
-    // sysinfo goes by, is far too low on a processor that keeps changing its speed.
-    let cpu = if let Some(now) = used.get(&0).filter(|_| cfg!(windows)) {
-        let share = idle.map_or(1.0, |then| (now.busy - then) / (seconds * 1000.0 * cores));
-        *idle = Some(now.busy);
-        (100.0 * (1.0 - share)).clamp(0.0, 100.0) as f32
-    } else {
-        system.global_cpu_usage()
-    };
+    let cpu = whole(system, &used, idle, seconds);
     let mut after = HashMap::new();
     let tasks = system
         .processes()
@@ -205,6 +231,11 @@ fn look(watched: &mut Watched) -> Tasks {
 #[tauri::command(async)]
 pub fn tasks(watch: tauri::State<'_, Watch>) -> Result<Tasks, String> {
     watch.with(look)
+}
+
+#[tauri::command(async)]
+pub fn load(watch: tauri::State<'_, LoadWatch>) -> Result<Load, String> {
+    watch.0.with(look_at_load)
 }
 
 /// Windows stops with a blue screen, or signs the person out, when one of these ends.
@@ -243,6 +274,17 @@ pub fn end_tasks(watch: tauri::State<'_, Watch>, which: Vec<Which>) -> Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_how_busy_the_computer_is() {
+        let watch = Watch::default();
+        watch.with(look_at_load).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let load = watch.with(look_at_load).unwrap();
+        assert!((0.0..=100.0).contains(&load.cpu), "{}", load.cpu);
+        assert!(load.memory > 0 && load.memory < load.memory_total);
+        println!("{:.1}% busy, {} of {} MB", load.cpu, load.memory >> 20, load.memory_total >> 20);
+    }
 
     #[test]
     fn sees_itself_and_the_memory() {

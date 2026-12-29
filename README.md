@@ -57,6 +57,10 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
   automatically if their app is installed.
 - **Task manager:** see CPU, memory and disk use of every running program, and end a task when needed.
 - **Island (Windows):** a small pill at the edge of the screen with the time, or the music that plays in any app. Click it
+- **Widgets:** put a clock, CPU and memory graphs, an internet speed test, notes and pinned files and folders on Home. Drag
+  them anywhere, resize them by the corner, and right-click one for more. They close up gaps by themselves, unless you
+  turn that off under **Add**. The speed test uses Cloudflare's servers and
+  only runs when you start it.
   to play, pause, skip or seek, to start your favorite apps, to run your own Go, Python and Bash scripts, and to set Wi-Fi, Bluetooth, sound and brightness. Drag it to any edge of any screen, or onto the **×** to
   remove it; the button beside Reckoner's name or **Settings** brings it back. Its splash can be turned off in **Settings**.
   It hides during full-screen films and games.

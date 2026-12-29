@@ -1,5 +1,6 @@
 // What can be done to files, shared by the command bar, the right-click menus and the keyboard.
 import { createFolder, deleteEntry, renameEntry, type Entry } from '../backend/files'
+import { follow, isPinned, pin, unpin } from '../home/widgets.svelte'
 import { preview } from '../preview/preview.svelte'
 import { settings } from '../settings/settings.svelte'
 import type { Items } from '../ui/Menu.svelte'
@@ -50,7 +51,10 @@ export async function rename(view: View, entry: Entry, name: string) {
   if (!name.trim() || name === entry.name) return
   if (!(await view.run(() => renameEntry(entry.path, name)))) return
   await explorer.refresh()
-  select(view, name)
+  const path = entry.path.slice(0, -entry.name.length) + name
+  follow(entry.path, path)
+  // It may be in another folder than the open one, if a search found it.
+  view.selected = path
 }
 
 export function askDelete(entries = explorer.active?.chosen) {

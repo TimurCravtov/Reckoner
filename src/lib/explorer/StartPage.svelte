@@ -2,6 +2,8 @@
   // The main page: what a new tab starts with, and what is left when the last one is closed.
   // "This PC" is the part of it with the drives.
   import { driveSpace, type Space } from '../backend/files'
+  import { isPinned, pin, unpin } from '../home/widgets.svelte'
+  import WidgetGrid from '../home/WidgetGrid.svelte'
   import { settings } from '../settings/settings.svelte'
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
@@ -29,13 +31,16 @@
       { label: 'Open', action: () => view.go(path) },
       { label: 'Open in new tab', action: () => explorer.openTab(path) },
       { label: 'Open in split view', action: () => explorer.openBeside(path) },
+      'line',
+      isPinned(path) ? { label: 'Unpin from Home', action: () => unpin(path) } : { label: 'Pin to Home', action: () => pin(path, true) },
     ])
   }
 </script>
 
-{#snippet card(path: string, label: string, kind: Kind, note: string, space?: Space)}
+{#snippet card(i: number, path: string, label: string, kind: Kind, note: string, space?: Space)}
   <button
     class="card"
+    style:--i={i}
     title={path}
     onclick={() => view.go(path)}
     onmousedown={(e) => e.button === 1 && e.preventDefault()}
@@ -55,18 +60,19 @@
 
 <div class="page">
   {#if view.path === HOME}
+    <WidgetGrid {view} />
     <h2>Folders</h2>
     <div class="cards">
-      {#each folders as place (place.path)}{@render card(place.path, labelOf(place), kindOf(place), place.path)}{/each}
+      {#each folders as place, i (place.path)}{@render card(i, place.path, labelOf(place), kindOf(place), place.path)}{/each}
     </div>
   {/if}
 
   {#if drives.length}
     <h2>Drives</h2>
     <div class="cards">
-      {#each drives as drive (drive.path)}
+      {#each drives as drive, i (drive.path)}
         {const space = $derived(spaces[drive.path])}
-        {@render card(drive.path, labelOf(drive), 'drive', space ? `${size(space.free)} free of ${size(space.total)}` : ' ', space)}
+        {@render card(i, drive.path, labelOf(drive), 'drive', space ? `${size(space.free)} free of ${size(space.total)}` : ' ', space)}
       {/each}
     </div>
   {/if}
@@ -74,14 +80,14 @@
   {#if clouds.length}
     <h2>Cloud</h2>
     <div class="cards">
-      {#each clouds as place (place.path)}{@render card(place.path, place.name, kindOf(place), place.path)}{/each}
+      {#each clouds as place, i (place.path)}{@render card(i, place.path, place.name, kindOf(place), place.path)}{/each}
     </div>
   {/if}
 
   {#if view.path === HOME && settings.recent.length}
     <h2>Recent <button class="clear" onclick={() => (settings.recent = [])}>Clear</button></h2>
     <div class="cards">
-      {#each settings.recent as path (path)}{@render card(path, nameOf(path), 'folder', path)}{/each}
+      {#each settings.recent as path, i (path)}{@render card(i, path, nameOf(path), 'folder', path)}{/each}
     </div>
   {/if}
 </div>
@@ -92,6 +98,8 @@
     min-height: 0;
     padding: 8px 20px 24px;
     overflow: auto;
+    /* The widgets go by the width, which must not change as they come. */
+    scrollbar-gutter: stable;
     animation: come 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes come {
@@ -132,6 +140,7 @@
     background: var(--panel);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
     text-align: left;
+    animation: arrive 320ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(min(var(--i, 0), 14) * 28ms) backwards;
     transition: translate 160ms ease, box-shadow 160ms ease, border-color 160ms ease, scale 120ms ease;
   }
   .card:enabled:hover {
@@ -142,6 +151,10 @@
   }
   .card :global(svg) {
     flex: none;
+    transition: scale 260ms cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+  .card:hover :global(svg) {
+    scale: 1.1;
   }
   .words {
     display: flex;

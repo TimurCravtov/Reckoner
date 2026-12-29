@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { time } from '../ui/motion'
+
   // One number as it is now, and its last minutes as a line. The scale is always 0 to 100 %, so that heights mean something.
   interface Props {
     label: string
@@ -10,18 +13,28 @@
     /** How many values the full width holds, and the seconds between two. */
     room: number
     every: number
+    /** Takes all the room it is given, without a frame of its own. */
+    fill?: boolean
   }
 
-  let { label, values, now, note = '', room, every }: Props = $props()
+  let { label, values, now, note = '', room, every, fill = false }: Props = $props()
 
-  const HEIGHT = 56
+  let height = $state(56)
   let width = $state(0)
   let over = $state<number | null>(null)
 
   const x = (i: number) => width - ((values.length - 1 - i) * width) / (room - 1)
   // Room for the line's own thickness at both ends.
-  const y = (value: number) => HEIGHT - 1 - Math.min(1, Math.max(0, value)) * (HEIGHT - 3)
+  const y = (value: number) => height - 1 - Math.min(1, Math.max(0, value)) * (height - 3)
   const line = $derived(values.map((value, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join(''))
+  // A new value comes in from the right, and moves the line along.
+  let track = $state<SVGGElement>()
+  $effect(() => {
+    if (values.length < 2) return
+    const step = untrack(() => width) / (room - 1)
+    track?.animate([{ transform: `translateX(${step}px)` }, { transform: 'none' }], { duration: time(500), easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
+  })
+
   const at = $derived(over === null || !values.length ? null : Math.min(values.length - 1, Math.max(0, over)))
   const ago = $derived(at === null ? 0 : Math.round((values.length - 1 - at) * every))
 
@@ -31,21 +44,26 @@
   }
 </script>
 
-<section>
+<section class={{ fill }}>
   <header>
     <span class="label">{label}</span>
     <strong>{now}</strong>
     <span class="note">{note}</span>
   </header>
-  <div class="plot" bind:clientWidth={width} role="img" aria-label="{label} over the last {Math.round((room * every) / 60)} minutes, now {now}" onpointermove={move} onpointerleave={() => (over = null)}>
-    <svg {width} height={HEIGHT}>
-      <path class="base" d="M0 {HEIGHT - 0.5}H{width}" />
+  <div class="plot" bind:clientWidth={width} bind:clientHeight={height} role="img" aria-label="{label} over the last {Math.round((room * every) / 60)} minutes, now {now}" onpointermove={move} onpointerleave={() => (over = null)}>
+    <svg {width} {height}>
+      <path class="base" d="M0 {height - 0.5}H{width}" />
       {#if values.length > 1}
-        <path class="area" d="{line}L{width} {HEIGHT}L{x(0)} {HEIGHT}Z" />
-        <path class="line" d={line} />
+        <!-- Its own picture, so that what is still outside does not show. -->
+        <svg class="inside" {width} {height}>
+          <g bind:this={track}>
+            <path class="area" d="{line}L{width} {height}L{x(0)} {height}Z" />
+            <path class="line" d={line} />
+          </g>
+        </svg>
       {/if}
       {#if at !== null}
-        <path class="cross" d="M{x(at)} 0V{HEIGHT}" />
+        <path class="cross" d="M{x(at)} 0V{height}" />
         <circle cx={x(at)} cy={y(values[at]!)} r="4" />
       {/if}
     </svg>
@@ -63,6 +81,18 @@
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--panel);
+  }
+  .fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border: none;
+    background: none;
+  }
+  .fill .plot {
+    flex: 1;
+    height: auto;
+    min-height: 0;
   }
   header {
     display: flex;
@@ -88,9 +118,14 @@
     position: relative;
     height: 56px;
   }
+  /* Out of the way, so that it does not keep the plot from getting smaller. */
   svg {
+    position: absolute;
     display: block;
     overflow: visible;
+  }
+  .inside {
+    overflow: hidden;
   }
   .base,
   .cross {

@@ -5,7 +5,8 @@
   import { lookAtDevice, openSettings, setDevice, useOutput, type Control, type Device } from '../backend/device'
   import { openFile } from '../backend/files'
   import { cover as readCover, look, makeRoom, openReckoner, readArea, shortcuts, turnIsle, type Area, type Music, type Shortcut } from '../backend/isle'
-  import { pickScripts, runScript } from '../backend/scripts'
+  import { pick } from '../backend/pick'
+  import { runScript } from '../backend/scripts'
   import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
@@ -389,7 +390,7 @@
     picking = true
     shut()
     let problem = ''
-    const found = await pickScripts().catch((e) => ((problem = String(e)), []))
+    const found = await pick('scripts').catch((e) => ((problem = String(e)), []))
     picking = false
     keepScripts([...new Set([...scripts, ...found])])
     if ((!found.length && !problem) || phase !== 'stuck') return

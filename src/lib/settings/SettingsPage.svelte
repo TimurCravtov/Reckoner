@@ -69,6 +69,16 @@
   }
   section {
     max-width: 620px;
+    animation: arrive 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  section:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  section:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  section:nth-child(n + 4) {
+    animation-delay: 150ms;
   }
   h2 {
     margin: 16px 0 6px;

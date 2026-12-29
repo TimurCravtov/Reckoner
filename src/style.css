@@ -101,6 +101,15 @@ input {
   user-select: text;
 }
 
+/* Things that come up one after the other, by their place (--i) in the line. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 14px;
+  }
+}
+
 /* View > Animations is off, or the system asks for less motion. */
 .still *,
 .still *::before,

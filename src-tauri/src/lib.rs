@@ -4,6 +4,8 @@ mod device;
 mod files;
 #[cfg(desktop)]
 mod isle;
+#[cfg(desktop)]
+mod pick;
 mod places;
 #[cfg(desktop)]
 mod ready;
@@ -48,6 +50,7 @@ pub fn run() {
         .manage(stops::Stops::default())
         .manage(tasks::Watch::default())
         .setup(|app| {
+        .manage(tasks::LoadWatch::default())
             std::thread::spawn(zips::clean);
             #[cfg(desktop)]
             {
@@ -96,7 +99,7 @@ pub fn run() {
             #[cfg(desktop)]
             isle::isle_is_on,
             #[cfg(desktop)]
-            scripts::script_pick,
+            pick::pick,
             #[cfg(desktop)]
             scripts::script_run,
             #[cfg(desktop)]
@@ -118,6 +121,7 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Reckoner")
+            tasks::load,
         .run(|_app, _event| {
             #[cfg(desktop)]
             if let tauri::RunEvent::Exit = _event {

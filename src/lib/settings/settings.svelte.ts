@@ -1,5 +1,8 @@
 // What the person has arranged, kept between runs.
 import type { SortKey } from '../explorer/sort'
+import type { Speed } from '../home/speed'
+import type { Spots } from '../home/spots'
+import type { Widget } from '../home/widgets.svelte'
 
 export type Column = SortKey
 
@@ -22,6 +25,19 @@ const defaults = {
   previewWidth: 380,
   /** The folders opened last, the newest first. */
   recent: [] as string[],
+  /** The widgets on the main page. */
+  widgets: [
+    { id: 'w1', kind: 'clock', size: [3, 2] },
+    { id: 'w2', kind: 'cpu', size: [3, 2] },
+    { id: 'w3', kind: 'memory', size: [3, 2] },
+    { id: 'w4', kind: 'speed', size: [3, 2] },
+  ] as Widget[],
+  /** Where each is, for each number of columns they were put in place for. */
+  widgetSpots: {} as Record<string, Spots>,
+  /** They close up towards the upper left corner by themselves. */
+  widgetsPacked: true,
+  /** What the last speed test found, and when. */
+  speed: null as (Speed & { at: number }) | null,
 }
 
 function load(): Partial<typeof defaults> {

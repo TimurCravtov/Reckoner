@@ -1,14 +1,4 @@
-//! The person's own scripts on the island: choosing them, and running one in a terminal of its own.
-
-/// Lets the person choose scripts. None, if they change their mind.
-#[tauri::command(async)]
-pub fn script_pick() -> Result<Vec<String>, String> {
-    #[cfg(windows)]
-    // The window for choosing files needs a thread that is set up for it.
-    return std::thread::spawn(windows_side::pick).join().unwrap_or_else(|_| Ok(Vec::new())).map_err(|e| format!("Cannot choose files: {}", e.message()));
-    #[cfg(not(windows))]
-    Ok(Vec::new())
-}
+//! The person's own scripts on the island: running one in a terminal of its own.
 
 #[tauri::command(async)]
 pub fn script_run(path: String) -> Result<(), String> {
@@ -24,40 +14,9 @@ mod windows_side {
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
 
-    use windows::core::{w, Result, HSTRING, PWSTR};
-    use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED};
-    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+    use windows::core::{HSTRING, PWSTR};
+    use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{CreateProcessW, CREATE_NEW_CONSOLE, CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION, STARTUPINFOW};
-    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, SIGDN_FILESYSPATH};
-
-    pub fn pick() -> Result<Vec<String>> {
-        // SAFETY: this thread is new and ends right after, and all that belongs to COM is let go before that.
-        unsafe {
-            CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
-            let picked = ask();
-            CoUninitialize();
-            picked
-        }
-    }
-
-    unsafe fn ask() -> Result<Vec<String>> {
-        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-        dialog.SetOptions(dialog.GetOptions()? | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM)?;
-        dialog.SetTitle(w!("Add scripts to the island"))?;
-        dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("Go, Python and Bash scripts"), pszSpec: w!("*.go;*.py;*.sh") }])?;
-        if let Err(e) = dialog.Show(None) {
-            return if e.code() == ERROR_CANCELLED.to_hresult() { Ok(Vec::new()) } else { Err(e) };
-        }
-        let chosen = dialog.GetResults()?;
-        let mut paths = Vec::new();
-        for at in 0..chosen.GetCount()? {
-            let name = chosen.GetItemAt(at)?.GetDisplayName(SIGDN_FILESYSPATH)?;
-            paths.extend(name.to_string());
-            CoTaskMemFree(Some(name.0.cast()));
-        }
-        Ok(paths)
-    }
 
     fn on_path(program: &str) -> Option<PathBuf> {
         std::env::split_paths(&std::env::var_os("PATH")?)

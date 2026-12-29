@@ -112,7 +112,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (e.target instanceof HTMLInputElement || actions.deleting || actions.menu) return
+    if (isTyped(e.target) || actions.deleting || actions.menu) return
     const run = shortcut(e)
     if (!run) return
     e.preventDefault()
@@ -120,13 +120,15 @@
   }
 
   // The side buttons of a mouse.
+  const isTyped = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+
   function mouse(e: MouseEvent) {
     if (e.button === 3) explorer.active?.back()
     if (e.button === 4) explorer.active?.forward()
   }
 </script>
 
-<svelte:window onkeydown={keydown} onmouseup={mouse} oncontextmenu={(e) => e.target instanceof HTMLInputElement || e.preventDefault()} />
+<svelte:window onkeydown={keydown} onmouseup={mouse} oncontextmenu={(e) => isTyped(e.target) || e.preventDefault()} />
 <svelte:document onvisibilitychange={returned} />
 
 {#if !isAndroid}<WindowButtons />{/if}
