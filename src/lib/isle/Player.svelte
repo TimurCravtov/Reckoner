@@ -76,20 +76,20 @@
 <style>
   .player {
     display: grid;
-    gap: 12px;
+    gap: 8px;
   }
   .about {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
   .cover {
     display: grid;
     flex: none;
-    width: 58px;
-    height: 58px;
+    width: 46px;
+    height: 46px;
     overflow: hidden;
-    border-radius: 13px;
+    border-radius: 11px;
     background: #2a2a2a;
     place-items: center;
     scale: 0.92;
@@ -104,7 +104,7 @@
     object-fit: cover;
   }
   .cover svg {
-    width: 26px;
+    width: 21px;
     fill: none;
     stroke: #909090;
     stroke-width: 1.8;
@@ -121,7 +121,7 @@
     white-space: nowrap;
   }
   strong {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
   }
   .words span,
@@ -135,8 +135,8 @@
   }
   .buttons button {
     display: grid;
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border-radius: 50%;
     place-items: center;
@@ -149,11 +149,11 @@
     scale: 0.82;
   }
   .buttons svg {
-    width: 20px;
+    width: 17px;
     fill: #fff;
   }
   .buttons .main svg {
-    width: 27px;
+    width: 23px;
   }
   .time {
     display: flex;
@@ -171,7 +171,7 @@
     background: none;
   }
   input::-webkit-slider-runnable-track {
-    height: 6px;
+    height: 5px;
     border-radius: 3px;
     background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.22) var(--done));
     transition: height 140ms ease;

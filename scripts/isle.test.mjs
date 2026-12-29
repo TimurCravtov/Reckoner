@@ -22,10 +22,10 @@ test('wherever it sticks and whatever it shows, its window is on the screen and 
   for (const side of SIDES)
     for (const at of [0, 0.3, 1])
       for (const open of [true, false])
-        for (const page of ['home', 'controls', 'apps', 'outputs'])
+        for (const page of ['home', 'controls', 'scripts', 'apps', 'outputs'])
           for (const peeking of [true, false])
             for (const music of [true, false]) {
-              const shape = shapeOf({ open, page, peeking, music, dims: true, outputs: 20 }, side)
+              const shape = shapeOf({ open, page, peeking, music, dims: true, outputs: 20, scripts: 20 }, side)
               const w = windowFor({ side, at }, shape, area)
               assert.ok(w.x >= 0 && w.y >= 0 && w.x + w.width <= area.width && w.y + w.height <= area.height, JSON.stringify({ side, at, w }))
               assert.ok(w.width > shape.width && w.height > shape.height)

@@ -5,11 +5,13 @@
   import { lookAtDevice, openSettings, setDevice, useOutput, type Control, type Device } from '../backend/device'
   import { openFile } from '../backend/files'
   import { cover as readCover, look, makeRoom, openReckoner, readArea, shortcuts, turnIsle, type Area, type Music, type Shortcut } from '../backend/isle'
+  import { pickScripts, runScript } from '../backend/scripts'
   import Icon from '../ui/Icon.svelte'
   import Logo from '../ui/Logo.svelte'
   import AppIcon from './AppIcon.svelte'
   import Controls from './Controls.svelte'
   import Player from './Player.svelte'
+  import Scripts from './Scripts.svelte'
   import { DROP, lies, shapeOf, sides, spotAt, touching, windowFor, type Page, type Size, type Spot } from './shape'
 
   /** As many as fit in a line, beside Reckoner and the button that adds more. */
@@ -33,6 +35,8 @@
   let known = $state.raw<{ pinned: Shortcut[]; all: Shortcut[] }>({ pinned: [], all: [] })
   /** The paths of the apps chosen, or null for those of the taskbar. */
   let chosen = $state.raw<string[] | null>(JSON.parse(localStorage.getItem('isle-apps') ?? 'null'))
+  /** The paths of the person's own scripts. */
+  let scripts = $state.raw<string[]>(JSON.parse(localStorage.getItem('isle-scripts') ?? '[]'))
   let failed = $state('')
   let device = $state.raw<Device | null>(null)
   /** What was asked of the computer and is not done yet. */
@@ -71,7 +75,7 @@
   /** Whether the window has all of the screen it belongs on. It does, but for when it goes to another. */
   const full = $derived(area.width > 0 && innerWidth >= area.width - 2 && innerHeight >= area.height - 2)
 
-  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, page, peeking, music: !!(open ? music : song), dims: device?.brightness != null, outputs: device?.outputs.length ?? 0 }, spot.side))
+  const wanted = $derived(loose ? { width: DROP, height: DROP } : shapeOf({ open, page, peeking, music: !!(open ? music : song), dims: device?.brightness != null, outputs: device?.outputs.length ?? 0, scripts: scripts.length }, spot.side))
   let shape = $state.raw<Size>({ width: 0, height: 0 })
   /** As `shape`, but nothing runs again when it changes. */
   let shapeNow: Size = { width: 0, height: 0 }
@@ -373,6 +377,29 @@
     }
   }
 
+  function keepScripts(paths: string[]) {
+    scripts = paths
+    localStorage.setItem('isle-scripts', JSON.stringify(paths))
+  }
+
+  let picking = false
+  /** It is out of the way while files are chosen, and then shows what came of it. */
+  async function addScripts() {
+    if (picking) return
+    picking = true
+    shut()
+    let problem = ''
+    const found = await pickScripts().catch((e) => ((problem = String(e)), []))
+    picking = false
+    keepScripts([...new Set([...scripts, ...found])])
+    if ((!found.length && !problem) || phase !== 'stuck') return
+    open = true
+    page = 'scripts'
+    failed = problem
+    clearTimeout(leaving)
+    leaving = window.setTimeout(shut, 4000)
+  }
+
   function choose(app: Shortcut) {
     const paths = apps.map((a) => a.path)
     if (paths.includes(app.path)) chosen = paths.filter((path) => path !== app.path)
@@ -454,7 +481,7 @@
         {#each choices as app (app.path)}
           {const there = $derived(apps.some((a) => a.path === app.path))}
           <button class={{ there }} disabled={!there && apps.length >= MOST} onclick={() => choose(app)}>
-            <AppIcon path={app.path} size={22} />
+            <AppIcon path={app.path} size={18} />
             <span>{app.name}</span>
             <i>{there ? '✓' : '+'}</i>
           </button>
@@ -478,6 +505,8 @@
     {:else}
       {#if page === 'controls'}
         {#if device}<Controls {device} {wishes} onset={set} onoutputs={() => turn('outputs')} onsettings={(what) => attempt(openSettings(what), shut)} />{/if}
+      {:else if page === 'scripts'}
+        <Scripts paths={scripts} onrun={(path) => attempt(runScript(path), shut)} onremove={(path) => keepScripts(scripts.filter((p) => p !== path))} onadd={addScripts} />
       {:else}
         {#if music}
           <Player {music} {cover} onchange={(now) => (music &&= { ...music, ...now })} onasked={() => setTimeout(update, 250)} />
@@ -487,7 +516,7 @@
         <div class="apps">
           <button title="Reckoner" aria-label="Reckoner" onclick={() => (openReckoner(), shut())}><span class="logo"><Logo /></span></button>
           {#each apps as app (app.path)}
-            <button title={app.name} aria-label={app.name} onclick={() => start(app)}><AppIcon path={app.path} /></button>
+            <button title={app.name} aria-label={app.name} onclick={() => start(app)}><AppIcon path={app.path} size={24} /></button>
           {/each}
           <button class="more" title="Choose apps" aria-label="Choose apps" onclick={() => turn('apps')}>+</button>
         </div>
@@ -496,8 +525,9 @@
         <div class="tabs" role="tablist">
           <button role="tab" title="Music and apps" aria-label="Music and apps" aria-selected={page === 'home'} onclick={() => turn('home')}><svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" /></svg></button>
           <button role="tab" title="Wi-Fi, Bluetooth, sound" aria-label="Controls" aria-selected={page === 'controls'} onclick={() => turn('controls')}><svg viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8M15 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM9 13.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z" /></svg></button>
+          <button role="tab" title="Your scripts" aria-label="Scripts" aria-selected={page === 'scripts'} onclick={() => turn('scripts')}><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 17.5H19" /></svg></button>
         </div>
-        <span role="status" title={failed}>{failed || (page === 'controls' ? (device?.battery != null ? `Battery ${device.battery}%${device.charging ? ', plugged in' : ''}` : '') : music ? `${time} · ${date}` : '')}</span>
+        <span role="status" title={failed}>{failed || (page === 'controls' ? (device?.battery == null ? '' : device.charging ? `${device.battery}%, plugged in` : `Battery ${device.battery}%`) : page === 'home' && music ? `${time} · ${date}` : '')}</span>
         <button class="pill" title="The button beside Reckoner's name brings it back" onclick={() => turnIsle(false)}>Remove</button>
         {@render collapse()}
       </footer>
@@ -529,7 +559,7 @@
     --round: 24px;
   }
   .isle.open {
-    --round: 36px;
+    --round: 28px;
   }
   .isle.loose {
     --round: 50%;
@@ -894,9 +924,9 @@
     left: 50%;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    width: 384px;
-    padding: 20px 22px 0;
+    gap: 10px;
+    width: 336px;
+    padding: 14px 16px 0;
     filter: blur(10px);
     opacity: 0;
     pointer-events: none;
@@ -1010,13 +1040,13 @@
     gap: 10px;
   }
   .day strong {
-    font-size: 30px;
+    font-size: 24px;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
-    line-height: 34px;
+    line-height: 28px;
   }
   .day span {
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 400;
   }
   .day span,
@@ -1030,10 +1060,10 @@
   }
   .apps button {
     display: grid;
-    width: 42px;
-    height: 42px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border-radius: 12px;
+    border-radius: 9px;
     background: rgb(255 255 255 / 0.08);
     place-items: center;
     transition: scale 220ms cubic-bezier(0.3, 1.8, 0.5, 1), background 120ms ease;
@@ -1046,30 +1076,30 @@
     scale: 0.92;
   }
   .apps .logo {
-    width: 28px;
+    width: 21px;
   }
   .more {
     color: #a3a3a3;
-    font-size: 20px;
+    font-size: 17px;
   }
   footer,
   header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 7px;
   }
   footer {
-    margin-top: -6px;
+    margin-top: -2px;
     font-size: 11px;
   }
   header strong {
-    font-size: 14px;
+    font-size: 13px;
   }
   .pill {
-    height: 22px;
-    padding: 0 10px;
-    border-radius: 11px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 10px;
     background: rgb(255 255 255 / 0.1);
     color: #d8d8d8;
     font-size: 11px;
@@ -1079,7 +1109,7 @@
   }
   .fold {
     display: grid;
-    width: 30px;
+    width: 26px;
     padding: 0;
     place-items: center;
   }
@@ -1095,15 +1125,15 @@
     display: flex;
     gap: 2px;
     padding: 2px;
-    border-radius: 13px;
+    border-radius: 12px;
     background: rgb(255 255 255 / 0.08);
   }
   .tabs button {
     display: grid;
-    width: 32px;
-    height: 22px;
+    width: 27px;
+    height: 20px;
     padding: 0;
-    border-radius: 11px;
+    border-radius: 10px;
     color: #a3a3a3;
     place-items: center;
     transition: background 200ms ease, color 200ms ease;
@@ -1116,7 +1146,7 @@
     color: #fff;
   }
   .tabs svg {
-    width: 15px;
+    width: 14px;
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -1125,9 +1155,9 @@
   }
   .choices {
     display: grid;
-    height: 270px;
-    margin: 0 -10px;
-    padding-bottom: 20px;
+    height: 236px;
+    margin: 0 -8px;
+    padding-bottom: 12px;
     overflow: auto;
     align-content: start;
     scrollbar-color: rgb(255 255 255 / 0.3) transparent;
@@ -1135,16 +1165,16 @@
   }
   .choices.short {
     height: auto;
-    max-height: 270px;
+    max-height: 224px;
     padding-bottom: 0;
   }
   .choices button {
     display: flex;
     align-items: center;
-    gap: 12px;
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 10px;
+    gap: 10px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 9px;
     text-align: left;
   }
   .choices button:enabled:hover {

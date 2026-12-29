@@ -85,7 +85,7 @@
 
 <style>
   svg {
-    width: 17px;
+    width: 15px;
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -94,13 +94,13 @@
   }
   .tiles {
     display: flex;
-    gap: 8px;
+    gap: 6px;
   }
   .tile {
     position: relative;
     flex: 1;
     min-width: 0;
-    border-radius: 16px;
+    border-radius: 13px;
     background: rgb(255 255 255 / 0.08);
     transition: background 200ms ease, scale 220ms cubic-bezier(0.3, 1.8, 0.5, 1);
   }
@@ -113,8 +113,8 @@
   .switch {
     display: grid;
     width: 100%;
-    height: 80px;
-    padding: 9px 10px;
+    height: 70px;
+    padding: 7px 9px;
     border-radius: inherit;
     background: none;
     align-content: space-between;
@@ -144,8 +144,8 @@
   .round {
     display: grid;
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border-radius: 50%;
     background: rgb(255 255 255 / 0.12);
@@ -162,11 +162,11 @@
   }
   .more {
     position: absolute;
-    top: 9px;
-    right: 7px;
+    top: 7px;
+    right: 6px;
     display: grid;
-    width: 26px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border-radius: 9px;
     color: #a3a3a3;
@@ -179,8 +179,8 @@
   .line {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 28px;
+    gap: 8px;
+    height: 24px;
   }
   .bar {
     display: flex;
@@ -194,10 +194,10 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    max-width: 118px;
-    height: 26px;
-    padding: 0 6px 0 11px;
-    border-radius: 13px;
+    max-width: 108px;
+    height: 22px;
+    padding: 0 5px 0 9px;
+    border-radius: 11px;
     background: rgb(255 255 255 / 0.08);
     color: #d8d8d8;
     font-size: 11px;
@@ -215,18 +215,18 @@
     background: none;
   }
   input::-webkit-slider-runnable-track {
-    height: 14px;
-    border-radius: 7px;
+    height: 10px;
+    border-radius: 5px;
     background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.18) var(--done));
     transition: height 140ms ease;
   }
   input:hover::-webkit-slider-runnable-track {
-    height: 18px;
-    border-radius: 9px;
+    height: 14px;
+    border-radius: 7px;
   }
   input::-webkit-slider-thumb {
     width: 1px;
-    height: 18px;
+    height: 14px;
     appearance: none;
     opacity: 0;
   }

@@ -57,7 +57,7 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
   automatically if their app is installed.
 - **Task manager:** see CPU, memory and disk use of every running program, and end a task when needed.
 - **Island (Windows):** a small pill at the edge of the screen with the time, or the music that plays in any app. Click it
-  to play, pause, skip or seek, to start your favorite apps, and to set Wi-Fi, Bluetooth, sound and brightness. Drag it to any edge of any screen, or onto the **×** to
+  to play, pause, skip or seek, to start your favorite apps, to run your own Go, Python and Bash scripts, and to set Wi-Fi, Bluetooth, sound and brightness. Drag it to any edge of any screen, or onto the **×** to
   remove it; the button beside Reckoner's name or **Settings** brings it back. Its splash can be turned off in **Settings**.
   It hides during full-screen films and games.
 - **Always ready (Windows):** `Win + Alt + E` opens Reckoner from anywhere. Closing the window leaves it in the tray so

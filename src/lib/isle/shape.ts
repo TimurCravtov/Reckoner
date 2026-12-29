@@ -15,7 +15,7 @@ export interface Spot {
 }
 
 /** What it shows while it is open: one of its tabs, or a list to choose from. */
-export type Page = 'home' | 'controls' | 'apps' | 'outputs'
+export type Page = 'home' | 'controls' | 'scripts' | 'apps' | 'outputs'
 
 export interface Mood {
   open: boolean
@@ -27,18 +27,19 @@ export interface Mood {
   dims: boolean
   /** How many outputs there are to choose from. */
   outputs: number
+  scripts: number
 }
 
-const OPEN = 384
-const TALLEST = 340
+const OPEN = 336
+const TALLEST = 280
 /** Across the drop it turns into while it is dragged. */
 export const DROP = 64
 
 export const lies = (side: Side) => side === 'top' || side === 'bottom'
 
-export function shapeOf({ open, page, peeking, music, dims, outputs }: Mood, side: Side): Size {
+export function shapeOf({ open, page, peeking, music, dims, outputs, scripts }: Mood, side: Side): Size {
   if (open) {
-    const height = { home: music ? 208 : 156, controls: dims ? 236 : 194, apps: TALLEST, outputs: Math.min(TALLEST, 76 + 36 * outputs) }
+    const height = { home: music ? 170 : 128, controls: dims ? 196 : 162, scripts: 88 + 30 * Math.min(4, scripts), apps: TALLEST, outputs: Math.min(TALLEST, 56 + 30 * outputs) }
     return { width: OPEN, height: height[page] }
   }
   if (peeking && music) return { width: 330, height: 52 }

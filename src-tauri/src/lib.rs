@@ -7,6 +7,8 @@ mod isle;
 mod places;
 #[cfg(desktop)]
 mod ready;
+#[cfg(desktop)]
+mod scripts;
 mod search;
 mod sizes;
 mod stops;
@@ -89,6 +91,10 @@ pub fn run() {
             isle::isle_turn,
             #[cfg(desktop)]
             isle::isle_is_on,
+            #[cfg(desktop)]
+            scripts::script_pick,
+            #[cfg(desktop)]
+            scripts::script_run,
             places::places,
             places::drive_space,
             search::search_files,
