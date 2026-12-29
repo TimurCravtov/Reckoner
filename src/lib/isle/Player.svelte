@@ -90,7 +90,7 @@
     height: 58px;
     overflow: hidden;
     border-radius: 13px;
-    background: #2a2a2d;
+    background: #2a2a2a;
     place-items: center;
     scale: 0.92;
     transition: scale 380ms cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -106,7 +106,7 @@
   .cover svg {
     width: 26px;
     fill: none;
-    stroke: #8e8e93;
+    stroke: #909090;
     stroke-width: 1.8;
   }
   .words {
@@ -126,7 +126,7 @@
   }
   .words span,
   .time {
-    color: #a1a1a8;
+    color: #a3a3a3;
   }
   .buttons {
     display: flex;

@@ -137,7 +137,7 @@
     line-height: 15px;
   }
   small {
-    color: #a1a1a8;
+    color: #a3a3a3;
     font-size: 11px;
     line-height: 14px;
   }
@@ -149,13 +149,13 @@
     padding: 0;
     border-radius: 50%;
     background: rgb(255 255 255 / 0.12);
-    color: #d6d6da;
+    color: #d8d8d8;
     place-items: center;
     transition: background 200ms ease, color 200ms ease;
   }
   .on .round {
     background: #b8d0e9;
-    color: #10161d;
+    color: #141414;
   }
   .round.off {
     color: #ff8a7d;
@@ -169,7 +169,7 @@
     height: 28px;
     padding: 0;
     border-radius: 9px;
-    color: #a1a1a8;
+    color: #a3a3a3;
     place-items: center;
   }
   .more:enabled:hover,
@@ -199,7 +199,7 @@
     padding: 0 6px 0 11px;
     border-radius: 13px;
     background: rgb(255 255 255 / 0.08);
-    color: #d6d6da;
+    color: #d8d8d8;
     font-size: 11px;
   }
   .output span {

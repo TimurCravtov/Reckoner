@@ -304,7 +304,7 @@
     align-content: center;
     height: 100%;
     padding: 0 14px;
-    background: color-mix(in srgb, var(--accent) var(--tint), transparent);
+    background: color-mix(in srgb, var(--muted) var(--tint), transparent);
     font-variant-numeric: tabular-nums;
     text-align: right;
     transition: background 400ms ease;

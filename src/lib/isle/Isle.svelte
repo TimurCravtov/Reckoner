@@ -797,7 +797,7 @@
     border: 1px solid rgb(255 255 255 / 0.25);
     border-radius: 50%;
     animation: rise 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
-    background: rgb(20 20 22 / 0.78);
+    background: rgb(20 20 20 / 0.78);
     place-items: center;
     transition: scale 260ms cubic-bezier(0.3, 1.7, 0.5, 1), background 160ms ease;
     translate: -50% -50%;
@@ -945,7 +945,7 @@
     white-space: nowrap;
   }
   small {
-    color: #a1a1a8;
+    color: #a3a3a3;
     font-size: 11px;
   }
   .clock {
@@ -963,7 +963,7 @@
     font-weight: 700;
   }
   .clock span {
-    color: #b4b4bb;
+    color: #b6b6b6;
     font-size: 12px;
     font-weight: 400;
   }
@@ -1022,7 +1022,7 @@
   .day span,
   header span,
   footer {
-    color: #a1a1a8;
+    color: #a3a3a3;
   }
   .apps {
     display: flex;
@@ -1049,7 +1049,7 @@
     width: 28px;
   }
   .more {
-    color: #a1a1a8;
+    color: #a3a3a3;
     font-size: 20px;
   }
   footer,
@@ -1071,7 +1071,7 @@
     padding: 0 10px;
     border-radius: 11px;
     background: rgb(255 255 255 / 0.1);
-    color: #d6d6da;
+    color: #d8d8d8;
     font-size: 11px;
   }
   .pill:enabled:hover {
@@ -1104,7 +1104,7 @@
     height: 22px;
     padding: 0;
     border-radius: 11px;
-    color: #a1a1a8;
+    color: #a3a3a3;
     place-items: center;
     transition: background 200ms ease, color 200ms ease;
   }
@@ -1157,7 +1157,7 @@
     white-space: nowrap;
   }
   .choices i {
-    color: #a1a1a8;
+    color: #a3a3a3;
     font-style: normal;
   }
   .choices .there i {
