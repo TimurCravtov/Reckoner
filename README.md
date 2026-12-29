@@ -48,7 +48,8 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
   path, shortcuts and properties. **Show more options** opens Windows' own full menu, with what other programs add to it.
 - **Previews:** click a picture (PNG, JPG, GIF, WebP, AVIF, BMP, ICO, SVG), video, PDF, web page, or text or source code
   file to see it on the right. Pictures zoom with the mouse wheel, pan by dragging and double-click to fit; PDFs show
-  clickable sections and links; Markdown is shown rendered or raw; web pages are shown without scripts or anything from the internet. Turn the panel on or
+  clickable sections and links; Markdown is shown rendered or raw; Word, PowerPoint and Excel files are drawn by
+  Office itself, if it is installed (Windows); web pages are shown without scripts or anything from the internet. Turn the panel on or
   off under **View → Preview on click**.
 - **Search:** find files by name in the open folder and everything inside it, or on all your drives from Home and This PC.
   Turn on hidden items to search those too.

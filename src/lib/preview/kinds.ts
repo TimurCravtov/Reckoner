@@ -1,12 +1,14 @@
 import { ending } from '../explorer/format.ts'
 
-export type Shown = 'image' | 'pdf' | 'text' | 'html' | 'video'
+export type Shown = 'image' | 'pdf' | 'text' | 'html' | 'video' | 'office'
 
 const KINDS: Record<Exclude<Shown, 'pdf'>, string[]> = {
   image: ['png', 'apng', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg'],
   html: ['html', 'htm', 'xhtml'],
   // What the web view can play. For others, such as AVI, Windows has no way to show them in a page.
   video: ['mp4', 'm4v', 'webm', 'mov', 'mkv', 'ogv'],
+  // What Word, PowerPoint and Excel have previewers for.
+  office: 'doc docx docm dot dotx dotm rtf odt ppt pptx pptm pps ppsx ppsm pot potx potm odp xls xlsx xlsm xlsb xlt xltx xltm ods'.split(' '),
   text: (
     'txt log md markdown rst adoc tex srt vtt csv tsv json jsonc json5 jsonl ndjson xml yml yaml toml ini cfg conf config properties env reg inf ' +
     'js mjs cjs jsx ts mts cts tsx svelte vue astro css scss sass less rs py pyw rb php java kt kts scala groovy gradle c h cc cpp cxx hpp hh cs fs vb ' +
@@ -26,6 +28,6 @@ export function shownAs(name: string): Shown | null {
   // One like ".gitignore" is known by what comes after the dot.
   const end = ending(name) || (name.startsWith('.') ? name.slice(1).toLowerCase() : '')
   if (end === 'pdf') return 'pdf'
-  for (const kind of ['image', 'html', 'video', 'text'] as const) if (KINDS[kind].includes(end)) return kind
+  for (const kind of ['image', 'html', 'video', 'office', 'text'] as const) if (KINDS[kind].includes(end)) return kind
   return NAMED.includes(name.toLowerCase()) ? 'text' : null
 }

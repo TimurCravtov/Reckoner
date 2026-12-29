@@ -6,7 +6,7 @@
 </script>
 
 {#if tabDrag.id}
-  <div transition:pop style:translate="{tabDrag.x + 10}px {tabDrag.y + 8}px"><FileIcon kind="folder" /> <span>{tabDrag.name}</span></div>
+  <div class="ghost" transition:pop style:translate="{tabDrag.x + 10}px {tabDrag.y + 8}px"><FileIcon kind="folder" /> <span>{tabDrag.name}</span></div>
 {/if}
 
 <style>

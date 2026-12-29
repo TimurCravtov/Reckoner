@@ -16,6 +16,8 @@ test('each kind of file is shown its own way, others not', () => {
   assert.equal(shownAs('LICENSE'), 'text')
   assert.equal(shownAs('a.HTM'), 'html')
   assert.equal(shownAs('a.mp4'), 'video')
+  assert.deepEqual(['a.docx', 'a.PPTX', 'a.xls', 'a.rtf'].map(shownAs), Array(4).fill('office'))
+  assert.equal(shownAs('a.csv'), 'text')
   assert.equal(shownAs('a.exe'), null)
   assert.equal(shownAs('png'), null)
 })

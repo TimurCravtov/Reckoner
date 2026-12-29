@@ -12,30 +12,30 @@
   import { time } from '../ui/motion'
   import HtmlView from './HtmlView.svelte'
   import ImageView from './ImageView.svelte'
-  import { isMarkdown, shownAs } from './kinds'
+  import { isMarkdown } from './kinds'
   import MarkdownView from './MarkdownView.svelte'
+  import OfficeView from './OfficeView.svelte'
   import PdfView from './PdfView.svelte'
-  import { preview } from './preview.svelte'
+  import { preview, shownHere } from './preview.svelte'
   import TextView from './TextView.svelte'
   import VideoView from './VideoView.svelte'
 
   const entry = $derived(explorer.active?.selection)
-  const shown = $derived(entry && !entry.isDir ? shownAs(entry.name) : null)
+  const shown = $derived(entry && !entry.isDir ? shownHere(entry.name) : null)
   const markdown = $derived(shown === 'text' && isMarkdown(entry!.name))
+  /** Where the file can be read, and which one that is: another may be selected by now. */
+  let found = $state.raw({ path: '', disk: '' })
+  const disk = $derived(entry && found.path === entry.path ? found.disk : '')
   // With the time it was changed, or the old picture would be shown after an edit.
-  let src = $state('')
-  /** Where the file is. */
-  let disk = $state('')
+  const src = $derived(disk && `${convertFileSrc(disk)}?${entry?.modified ?? 0}`)
   let failed = $state('')
 
   $effect(() => {
-    src = disk = failed = ''
+    failed = ''
+    found = { path: '', disk: '' }
     if (!entry || !shown) return
-    const { path, modified } = entry
-    const show = (path: string) => {
-      disk = path
-      src = `${convertFileSrc(path)}?${modified ?? 0}`
-    }
+    const { path } = entry
+    const show = (disk: string) => (found = { path, disk })
     if (!explorer.active?.zip) return void show(path)
     let gone = false
     fileOnDisk(path).then((copy) => gone || show(copy), (e) => gone || (failed = String(e)))
@@ -72,6 +72,8 @@
         <TextView path={disk} />
       {:else if entry && shown === 'html'}
         <HtmlView path={disk} name={entry.name} />
+      {:else if entry && shown === 'office'}
+        <OfficeView path={disk} name={entry.name} />
       {:else if entry && shown === 'video'}
         <VideoView {src} />
       {:else if entry}
@@ -81,7 +83,7 @@
           <p>{date(entry.modified)}</p>
         </div>
       {:else}
-        <div class="about"><p>Select a picture, video, PDF, web page or text file to see it here.</p></div>
+        <div class="about"><p>Select a picture, video, PDF, document, web page or text file to see it here.</p></div>
       {/if}
     {/key}
   </div>

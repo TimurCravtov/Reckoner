@@ -12,6 +12,7 @@
 - A main page with your folders, free space on your drives and the folders you opened last.
 - Google Drive, OneDrive, Dropbox and iCloud Drive have their own place in the sidebar, if their app is installed.
 - Click a picture, video, PDF, web page or text file to see it on the right. Pictures zoom with the mouse wheel; sections and links in a PDF can be clicked.
+- Preview Word, PowerPoint and Excel files, drawn by Office itself if it is installed (Windows).
 - Markdown files are shown the way they are meant to be read. Switch between Rendered and Raw at the top of the preview.
 - Right-click a file or folder for Open with (VS Code, IntelliJ and others), Cut, Copy, Paste, Create shortcut, Properties, and everything else Explorer's menu has.
 - Each file shows the icon of the app that opens it.

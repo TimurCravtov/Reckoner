@@ -4,6 +4,7 @@ mod device;
 mod files;
 #[cfg(desktop)]
 mod isle;
+mod office;
 #[cfg(desktop)]
 mod pick;
 mod places;
@@ -102,6 +103,9 @@ pub fn run() {
             isle::isle_turn,
             #[cfg(desktop)]
             isle::isle_is_on,
+            office::office_show,
+            office::office_place,
+            office::office_close,
             #[cfg(desktop)]
             pick::pick,
             #[cfg(desktop)]
@@ -135,6 +139,7 @@ pub fn run() {
             #[cfg(desktop)]
             if let tauri::RunEvent::Exit = _event {
                 reveal::stop();
+                office::stop();
             }
             // No code: the last window was closed, and nobody asked to quit.
             #[cfg(desktop)]
