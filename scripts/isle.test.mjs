@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { along, appName, clock, shapeOf, spotAt, touching, windowFor } from '../src/lib/isle/shape.ts'
+import { along, appName, clock, shapeOf, spotAt, middleAt, touching, windowFor } from '../src/lib/isle/shape.ts'
 import { daysBetween, daysOf, weekStart } from '../src/lib/isle/month.ts'
 import { ICONS } from '../src/lib/isle/icons.ts'
 import { add, ALL, COLUMNS, MOST, ownFrom, put, ROWS, WIDGETS } from '../src/lib/isle/own.ts'
@@ -163,6 +163,12 @@ test('a bright cover is dimmed, a dark one is left alone', () => {
 
 test('what is on the accent colour can be read', () => {
   assert.deepEqual(['#b8d0e9', '#ffffff', '#ffd166', '#1a1a80', '#000000'].map(inkOn), ['#141414', '#141414', '#141414', '#ffffff', '#ffffff'])
+})
+
+test('a right click on the way sends it to the middle of the nearest side', () => {
+  assert.deepEqual(middleAt(1700, 40, area), { side: 'top', at: 0.5 })
+  assert.deepEqual(middleAt(1900, 900, area), { side: 'right', at: 0.5 })
+  assert.deepEqual(touching(middleAt(30, 700, area), area), { x: 32, y: area.height / 2 })
 })
 
 test('a drop lands where the island then is', () => {

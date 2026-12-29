@@ -17,7 +17,7 @@
   import { has, type Widget } from './own'
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
-  import { DROP, lies, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
+  import { DROP, lies, middleAt, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
   import { brightnessOf, dimFor, inkOn, partsOf, tabsOf } from './style'
   import { about } from './tabs'
   import { onOver } from './timer.svelte'
@@ -225,8 +225,29 @@
       }
     }
 
+    /** Sent to the middle of a side, and the buttons may still be down. */
+    let sent = false
+    /** A right click on the way: to the middle of the nearest side. */
+    const centre = () => {
+      sent = true
+      doomed = false
+      goal = middleAt(pointer.x, pointer.y, area)
+      phase = 'flying'
+      // Letting go of the buttons is no click, and does not ask for the settings.
+      const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation())
+      const end = () => {
+        for (const event of ['click', 'contextmenu']) removeEventListener(event, swallow, true)
+      }
+      for (const event of ['click', 'contextmenu']) addEventListener(event, swallow, true)
+      addEventListener('pointerup', () => setTimeout(end, 100), { once: true })
+      addEventListener('pointerdown', end, { capture: true, once: true })
+    }
+
     const move = (e: PointerEvent) => {
+      if (sent) return
       if (!crossing) pointer = on(e)
+      // Another button pressed while one is down comes as a move.
+      if (phase === 'held' && !crossing && e.buttons & 2) return centre()
       if (phase !== 'stuck' || Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return
       from.setPointerCapture(down.pointerId)
       clearTimeout(leaving)

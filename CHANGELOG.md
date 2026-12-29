@@ -21,6 +21,7 @@
 - A task manager: see what each program takes and end it.
 - An island at the edge of the screen: control your music, start apps, and set Wi-Fi, Bluetooth, sound and brightness
   from anywhere. Drag it to any edge of any screen.
+- Right-click while you drag the island, and it goes to the middle of the nearest edge.
 - Six sets of icons for Home, folders, drives and files. Choose one in Settings, or mix them.
 - Make your own tabs for the island: pick a name, an icon and widgets such as a timer, a note, the volume or CPU use.
 - A calendar on the island. Its tabs can be hidden and put in another order in Island settings.

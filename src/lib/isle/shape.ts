@@ -95,6 +95,9 @@ export function spotAt(x: number, y: number, area: Size, build = USUAL_BUILD): S
   return { side, at: along(spot, area, build) / (lies(side) ? area.width : area.height) }
 }
 
+/** The middle of the side nearest to a point. */
+export const middleAt = (x: number, y: number, area: Size): Spot => ({ side: sides(x, y, area)[0]![0], at: 0.5 })
+
 /** The middle of a drop that just touches its spot. */
 export function touching(spot: Spot, area: Size, build = USUAL_BUILD): { x: number; y: number } {
   const middle = along(spot, area, build)
