@@ -1,9 +1,23 @@
 <script lang="ts">
   // All that can be turned on and off, in one place.
+  import { onMount } from 'svelte'
   import { turnIsle } from '../backend/isle'
+  import { revealIsOn, turnReveal } from '../backend/reveal'
   import { turnDark, turnPreview } from '../explorer/actions.svelte'
   import { island } from '../isle/there.svelte'
   import { settings } from './settings.svelte'
+
+  /** Null where there is no Explorer. */
+  let reveals = $state<boolean | null>(null)
+  let failed = $state('')
+  const look = () => revealIsOn().then((on) => (reveals = on), () => {})
+  onMount(() => void look())
+
+  async function turnReveals() {
+    failed = ''
+    await turnReveal(!reveals).catch((e) => (failed = String(e)))
+    look()
+  }
 </script>
 
 {#snippet line(label: string, note: string, on: boolean, turn: () => void, disabled = false)}
@@ -25,6 +39,12 @@
     {@render line('Folder sizes', 'Count how much room every folder in the list takes', settings.folderSizes, () => (settings.folderSizes = !settings.folderSizes))}
     {@render line('Preview on click', 'Show pictures and PDFs on the right', settings.preview, turnPreview)}
   </section>
+  {#if reveals !== null}
+    <section>
+      <h2>Other apps</h2>
+      {@render line('Show in folder opens Reckoner', failed || 'When Firefox or another app shows a file in its folder, it comes up here and not in Explorer', reveals, turnReveals)}
+    </section>
+  {/if}
   {#if island.on !== null}
     <section>
       <h2>Island</h2>

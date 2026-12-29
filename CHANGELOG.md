@@ -20,6 +20,7 @@
   from anywhere. Drag it to any edge of any screen. Remove it, or only its splash, in Settings.
 - Run your own Go, Python and Bash scripts from the island with a click.
 - Settings, at the bottom of the sidebar.
+- "Show in folder" in Firefox and other apps can open Reckoner instead of Explorer. Turn it on in Settings.
 - Win + Alt + E opens Reckoner from anywhere. It now stays in the tray when its window is closed; right-click it there to quit.
 - Zoom in and out with Ctrl + mouse wheel, or Ctrl and +, - or 0.
 - This PC shows your drives and the free space on each.

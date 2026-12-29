@@ -8,6 +8,8 @@ mod places;
 #[cfg(desktop)]
 mod ready;
 #[cfg(desktop)]
+mod reveal;
+#[cfg(desktop)]
 mod scripts;
 mod search;
 mod sizes;
@@ -50,6 +52,8 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 ready::set_up(app.handle())?;
+                tauri::Manager::manage(app, reveal::Asked::default());
+                reveal::set_up(app.handle());
                 if std::env::args().any(|arg| arg == ready::QUIET) {
                     return Ok(());
                 }
@@ -95,6 +99,12 @@ pub fn run() {
             scripts::script_pick,
             #[cfg(desktop)]
             scripts::script_run,
+            #[cfg(desktop)]
+            reveal::reveal_is_on,
+            #[cfg(desktop)]
+            reveal::reveal_turn,
+            #[cfg(desktop)]
+            reveal::reveal_take,
             places::places,
             places::drive_space,
             search::search_files,
@@ -109,10 +119,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while starting Reckoner")
         .run(|_app, _event| {
+            #[cfg(desktop)]
+            if let tauri::RunEvent::Exit = _event {
+                reveal::stop();
+            }
             // No code: the last window was closed, and nobody asked to quit.
             #[cfg(desktop)]
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = _event {
-                if ready::stays(_app) {
+                if ready::stays(_app) || reveal::stays(_app) {
                     api.prevent_exit();
                 }
             }

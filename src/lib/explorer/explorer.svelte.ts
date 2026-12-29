@@ -2,6 +2,7 @@
 import type { Place } from '../backend/files'
 import { folderSizes } from './folderSizes.svelte'
 import * as screen from './panes'
+import { parent } from './paths'
 import { HOME } from './places'
 import { View } from './view.svelte'
 
@@ -38,6 +39,19 @@ class Explorer {
     const view = new View(++this.#ids, path)
     this.#views = [...this.#views, view]
     this.#show(screen.add(this.#screen, view.id))
+  }
+
+  /** Shows the folder a file is in, with the file selected. */
+  reveal(path: string) {
+    const folder = parent(path)
+    if (!folder) return this.openTab(path)
+    // The main page makes way for it; anything else stays as it is.
+    if (this.active?.path !== HOME && this.active?.path !== folder) this.openTab()
+    const view = this.active!
+    view.go(folder)
+    // The list comes later, and finds it selected.
+    view.query = ''
+    view.selected = path
   }
 
   openBeside(path: string) {

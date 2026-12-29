@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { places } from './lib/backend/files'
   import { turnIsle } from './lib/backend/isle'
+  import { onReveal, takeRevealed } from './lib/backend/reveal'
   import { actions, askDelete, confirmDelete, newFolder, startRename, zoom } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
@@ -23,8 +24,12 @@
   let access = $state(android?.hasAccess() ?? true)
   let failed = $state('')
 
+  /** A file that another app wants to show. */
+  const reveal = () => takeRevealed().then((path) => path && explorer.reveal(path), () => {})
+
   async function start() {
     explorer.openTab()
+    if (!isAndroid) reveal()
     try {
       explorer.places = await places()
     } catch (e) {
@@ -34,7 +39,13 @@
 
   onMount(() => {
     if (access) start()
-    if (!isAndroid) return followIsland()
+    if (isAndroid) return
+    const unfollow = followIsland()
+    const heard = onReveal(reveal)
+    return () => {
+      unfollow()
+      heard.then((stop) => stop(), () => {})
+    }
   })
 
   // Back from somewhere else: the folder may have changed. (Or, on a phone, access was just granted.)

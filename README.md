@@ -63,6 +63,8 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 - **Always ready (Windows):** `Win + Alt + E` opens Reckoner from anywhere. Closing the window leaves it in the tray so
   the shortcut keeps working without keeping the window in memory; right-click the tray icon to turn the shortcut off,
   start with Windows, or quit.
+- **Show in folder (Windows):** turn it on in **Settings**, and a file that Firefox or another app shows in its folder
+  comes up in Reckoner instead of Explorer. It works while Reckoner is in the tray.
 
 ## Shortcuts
 
