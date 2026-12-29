@@ -15,6 +15,7 @@
   import type { Box } from './picking'
   import { explorer } from './explorer.svelte'
   import { folderSizes } from './folderSizes.svelte'
+  import { Glide } from './glide'
   import { isZip } from './jobs.svelte'
   import { date, size, typeName } from './format'
   import EntryIcon from './EntryIcon.svelte'
@@ -104,17 +105,29 @@
     turned = 0
   }
 
+  const glide = new Glide()
+  let drawn = ''
+
   // What is under the pointer, or else at the top, stays at its height while everything grows or shrinks.
   $effect.pre(() => {
     void scale
-    if (!untrack(() => list)) return
+    const rows = `${view.id} ${view.layout}`
+    const same = rows === drawn
+    drawn = rows
+    // Another tab or layout may have another size, but nothing was zoomed.
+    if (!untrack(() => list) || !same) return
+    const play = glide.from(list)
     const under = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('.rows > [role=row]')
     pointer = null
     const { top } = list.getBoundingClientRect()
     const row = under ?? [...list.querySelectorAll<HTMLElement>('.rows > [role=row]')].find((r) => r.getBoundingClientRect().bottom > top)
-    if (!row || (!under && !list.scrollTop)) return
-    const was = row.getBoundingClientRect().top
-    tick().then(() => row.isConnected && (list.scrollTop += row.getBoundingClientRect().top - was))
+    const was = row && (under || list.scrollTop) ? row.getBoundingClientRect().top : null
+    tick().then(() => {
+      if (!list) return
+      glide.stop()
+      if (row?.isConnected && was !== null) list.scrollTop += row.getBoundingClientRect().top - was
+      play()
+    })
   })
 
   // Keeps the entry picked with the keyboard in sight.
