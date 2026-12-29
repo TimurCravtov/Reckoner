@@ -1,11 +1,22 @@
 <script module lang="ts">
-  import type { Category } from '../explorer/format'
-
-  export type Kind = 'folder' | 'drive' | 'home' | 'desktop' | 'documents' | 'downloads' | 'pictures' | 'computer' | 'cloud' | 'google' | 'tasks' | 'settings' | Category
+  export type { Kind } from './iconSets'
 </script>
 
 <script lang="ts">
-  let { kind, size = 16 }: { kind: Kind; size?: number } = $props()
+  import type { Category } from '../explorer/format'
+  import { settings } from '../settings/settings.svelte'
+  import { GLYPHS, setOf, type Kind, type SetId } from './iconSets'
+
+  interface Props {
+    kind: Kind
+    size?: number
+    /** Another set than the one chosen, to show what it is like. */
+    set?: SetId
+  }
+
+  let { kind, size = 16, set = setOf(kind, settings.icons) }: Props = $props()
+
+  const { body, detail, line, colour } = $derived(GLYPHS[kind])
 
   // What a file's page is marked with.
   const MARKS: Record<Category, [string, string]> = {
@@ -21,6 +32,16 @@
   }
 </script>
 
+{#if set !== 'classic'}
+  <svg class={['glyph', set]} viewBox="0 0 16 16" width={size} height={size} style:--colour={colour} aria-hidden="true">
+    {#if set === 'tiles'}<rect class="tile" x=".5" y=".5" width="15" height="15" rx="4" />{/if}
+    <g>
+      <path class="body" d={body} />
+      {#if detail}<path class="detail" d={detail} />{/if}
+      {#if line}<path class="line" d={line} />{/if}
+    </g>
+  </svg>
+{:else}
 <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
   {#if kind === 'folder'}
     <path fill="#d9961c" d="M1 3.5a1 1 0 0 1 1-1h4L7.5 4H14a1 1 0 0 1 1 1v2H1z" />
@@ -67,3 +88,49 @@
     {/if}
   {/if}
 </svg>
+{/if}
+
+<style>
+  .glyph path {
+    fill: none;
+    stroke: var(--colour);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.2;
+  }
+  .bright .body {
+    fill: var(--colour);
+  }
+  .bright .detail {
+    stroke: #fff;
+  }
+  .duotone .body {
+    fill: color-mix(in srgb, var(--colour) 28%, transparent);
+  }
+  .outline path {
+    stroke: var(--text);
+    stroke-width: 1.1;
+  }
+  .solid path {
+    stroke: var(--muted);
+  }
+  .solid .body {
+    fill: var(--muted);
+  }
+  .solid .detail {
+    stroke: var(--bg);
+  }
+  .tile {
+    fill: var(--colour);
+  }
+  .tiles g {
+    transform: translate(8px, 8px) scale(0.64) translate(-8px, -8px);
+  }
+  .tiles path {
+    stroke: #fff;
+    stroke-width: 1.5;
+  }
+  .tiles .body {
+    fill: rgb(255 255 255 / 0.22);
+  }
+</style>

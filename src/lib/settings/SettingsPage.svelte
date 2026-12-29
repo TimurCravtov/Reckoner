@@ -5,6 +5,7 @@
   import { revealIsOn, turnReveal } from '../backend/reveal'
   import { turnDark, turnPreview } from '../explorer/actions.svelte'
   import { island } from '../isle/there.svelte'
+  import IconSettings from './IconSettings.svelte'
   import { settings } from './settings.svelte'
   import Switch from './Switch.svelte'
 
@@ -30,6 +31,10 @@
     <h2>Appearance</h2>
     {@render line('Dark mode', 'Light text on a dark background', settings.theme === 'dark', turnDark)}
     {@render line('Animations', 'Things move when they open, close and change', settings.animations, () => (settings.animations = !settings.animations))}
+  </section>
+  <section>
+    <h2>Icons</h2>
+    <IconSettings />
   </section>
   <section>
     <h2>Files</h2>

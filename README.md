@@ -43,6 +43,7 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 - **Selecting and managing:** drag a box over files and folders (`Ctrl` + drag adds more), `Ctrl` + click,
   `Shift` + click and `Ctrl+A`. Make folders, rename, delete (to the recycle bin on a computer), and open a file in the
   app the system has for it — on Windows, each file carries that app's icon on its corner.
+- **Icon sets:** six looks for Home, folders, drives and files, to choose or mix in **Settings → Icons**.
 - **Right-click menus:** on Windows, **Open with** and its apps, cut, copy and paste (also to and from Explorer), copy as
   path, shortcuts and properties. **Show more options** opens Windows' own full menu, with what other programs add to it.
 - **Previews:** click a picture (PNG, JPG, GIF, WebP, AVIF, BMP, ICO, SVG), video, PDF, web page, or text or source code

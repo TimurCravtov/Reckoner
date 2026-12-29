@@ -3,12 +3,17 @@ import type { SortKey } from '../explorer/sort'
 import type { Speed } from '../home/speed'
 import type { Spots } from '../home/spots'
 import type { Widget } from '../home/widgets.svelte'
+import type { Choice } from '../ui/iconSets'
 
 export type Column = SortKey
 
 const defaults = {
   theme: (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') as 'light' | 'dark',
   animations: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  /** The icons of places, folders and files. */
+  icons: { set: 'classic', mix: {} } as Choice,
+  /** Whether a file has the icon of the app that opens it on its corner. */
+  appIcons: true,
   showHidden: false,
   /** Count every folder in the list, not only the one selected. */
   folderSizes: false,

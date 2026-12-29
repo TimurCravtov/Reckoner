@@ -1,13 +1,14 @@
 <script lang="ts">
   // The icon of a file or folder, with that of the app it opens in on its top right corner.
   import type { Entry } from '../backend/files'
+  import { settings } from '../settings/settings.svelte'
   import FileIcon from '../ui/FileIcon.svelte'
   import { apps } from './apps.svelte'
   import { category } from './format'
 
   let { entry, size }: { entry: Entry; size: number } = $props()
 
-  const app = $derived(entry.isDir ? undefined : apps.of(entry.name))
+  const app = $derived(entry.isDir || !settings.appIcons ? undefined : apps.of(entry.name))
 </script>
 
 <span class="icon">
