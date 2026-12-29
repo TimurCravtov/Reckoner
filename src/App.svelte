@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { places } from './lib/backend/files'
-  import { isleIsOn, onIsle, turnIsle } from './lib/backend/isle'
+  import { turnIsle } from './lib/backend/isle'
   import { actions, askDelete, confirmDelete, newFolder, startRename, zoom } from './lib/explorer/actions.svelte'
   import { explorer } from './lib/explorer/explorer.svelte'
   import NavPane from './lib/explorer/NavPane.svelte'
   import Pane from './lib/explorer/Pane.svelte'
   import TabGhost from './lib/explorer/TabGhost.svelte'
+  import { followIsland, island } from './lib/isle/there.svelte'
   import { android } from './lib/platform/android'
   import { isAndroid } from './lib/platform/platform'
   import { settings } from './lib/settings/settings.svelte'
@@ -21,8 +22,6 @@
 
   let access = $state(android?.hasAccess() ?? true)
   let failed = $state('')
-  /** Whether the island is there, or null where there is none. */
-  let isle = $state<boolean | null>(null)
 
   async function start() {
     explorer.openTab()
@@ -35,10 +34,7 @@
 
   onMount(() => {
     if (access) start()
-    if (isAndroid) return
-    isleIsOn().then((on) => (isle = on), () => {})
-    const heard = onIsle((on) => (isle = on))
-    return () => heard.then((stop) => stop(), () => {})
+    if (!isAndroid) return followIsland()
   })
 
   // Back from somewhere else: the folder may have changed. (Or, on a phone, access was just granted.)
@@ -134,8 +130,8 @@
   <div class="window">
     <aside style:width="{settings.navWidth}px">
       <div class="brand" data-tauri-drag-region><Logo /> <span data-tauri-drag-region>Reckoner</span>
-        {#if isle !== null}
-          <button class={['isle', { on: isle }]} title={isle ? 'Remove the island' : 'Show the island'} aria-label="Island" aria-pressed={isle} onclick={() => turnIsle(!isle)}><i></i></button>
+        {#if island.on !== null}
+          <button class={['isle', { on: island.on }]} title={island.on ? 'Remove the island' : 'Show the island'} aria-label="Island" aria-pressed={island.on} onclick={() => turnIsle(!island.on)}><i></i></button>
         {/if}
       </div>
       <NavPane />

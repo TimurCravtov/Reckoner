@@ -89,6 +89,13 @@ export function zoom(view: View, way: 1 | -1 | 0) {
   settings.zoom[view.layout] = way ? zoomed(view.layout, settings.zoom[view.layout], way) : 1
 }
 
+export function turnPreview() {
+  settings.preview = !settings.preview
+  if (!settings.preview) preview.close()
+}
+
+export const turnDark = () => crossfade(() => (settings.theme = settings.theme === 'dark' ? 'light' : 'dark'))
+
 export const viewMenu = (view: View): Items => [
   { label: 'Details', checked: view.layout === 'details', action: () => view.show('details') },
   { label: 'Large icons', checked: view.layout === 'grid', action: () => view.show('grid') },
@@ -99,15 +106,8 @@ export const viewMenu = (view: View): Items => [
   'line',
   { label: 'Hidden items', checked: settings.showHidden, action: () => (settings.showHidden = !settings.showHidden) },
   { label: 'Folder sizes', checked: settings.folderSizes, action: () => (settings.folderSizes = !settings.folderSizes) },
-  {
-    label: 'Preview on click',
-    checked: settings.preview,
-    action: () => {
-      settings.preview = !settings.preview
-      if (!settings.preview) preview.close()
-    },
-  },
-  { label: 'Dark mode', checked: settings.theme === 'dark', action: () => crossfade(() => (settings.theme = settings.theme === 'dark' ? 'light' : 'dark')) },
+  { label: 'Preview on click', checked: settings.preview, action: turnPreview },
+  { label: 'Dark mode', checked: settings.theme === 'dark', action: turnDark },
   { label: 'Animations', checked: settings.animations, action: () => (settings.animations = !settings.animations) },
 ]
 

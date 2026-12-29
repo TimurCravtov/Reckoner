@@ -4,7 +4,7 @@
   import { time } from '../ui/motion'
   import { explorer } from './explorer.svelte'
   import { crumbs } from './paths'
-  import { HOME, isPage, nameOf, TASKS } from './places'
+  import { HOME, isPage, nameOf, SETTINGS, TASKS } from './places'
   import type { View } from './view.svelte'
 
   let { view }: { view: View } = $props()
@@ -66,16 +66,18 @@
     {/if}
   </div>
 
-  <div class="field search">
-    <input
-      bind:value={view.query}
-      aria-label="Search"
-      placeholder={view.path === HOME ? 'Search your files' : view.path === TASKS ? 'Search tasks' : `Search ${nameOf(view.path)}`}
-      spellcheck="false"
-      onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
-    />
-    <Icon name="search" size={14} />
-  </div>
+  {#if view.path !== SETTINGS}
+    <div class="field search">
+      <input
+        bind:value={view.query}
+        aria-label="Search"
+        placeholder={view.path === HOME ? 'Search your files' : view.path === TASKS ? 'Search tasks' : `Search ${nameOf(view.path)}`}
+        spellcheck="false"
+        onkeydown={(e) => e.key === 'Escape' && ((view.query = ''), e.currentTarget.blur())}
+      />
+      <Icon name="search" size={14} />
+    </div>
+  {/if}
 </div>
 
 <style>

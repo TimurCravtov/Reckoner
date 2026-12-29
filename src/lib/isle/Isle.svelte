@@ -126,6 +126,8 @@
   /** The cross at the bottom that removes it. */
   const cross = $derived({ x: area.width / 2, y: area.height - 130 })
   let splash = $state(0)
+  /** Turned off in Reckoner's settings, it lands and goes without one. */
+  let splashes = $state(true)
   /** Droplets: how far along the side, how far off it, how big. */
   const DROPLETS = [[-172, 30, 6], [-122, 62, 9], [-70, 96, 7], [-24, 64, 6], [32, 84, 6], [80, 108, 8], [128, 54, 9], [178, 28, 6]]
 
@@ -169,7 +171,7 @@
       speed = { x: 0, y: 0 }
       phase = 'splashing'
       splash++
-      setTimeout(() => (phase = 'stuck'), still() ? 0 : 900)
+      setTimeout(() => (phase = 'stuck'), still() ? 0 : splashes ? 900 : SETTLE)
     }
     const vanish = () => {
       phase = 'gone'
@@ -334,8 +336,12 @@
     }
     again()
     shortcuts().then((found) => (known = found), () => {})
-    // Animations are turned off in Reckoner's own window.
-    const motion = () => document.documentElement.classList.toggle('still', JSON.parse(localStorage.getItem('settings') ?? '{}').animations === false)
+    // Animations and the splash are turned off in Reckoner's own window.
+    const motion = () => {
+      const settings = JSON.parse(localStorage.getItem('settings') ?? '{}')
+      document.documentElement.classList.toggle('still', settings.animations === false)
+      splashes = settings.islandSplash !== false
+    }
     motion()
     addEventListener('storage', motion)
     return () => {
@@ -410,15 +416,15 @@
 >
   <div class="water">
     {#key splash}
-      <i class={['body', { splat: phase === 'splashing' }]} style:transform={stretch}></i>
-      {#if phase === 'splashing' || phase === 'gone'}
+      <i class={['body', { splat: splashes && phase === 'splashing' }]} style:transform={stretch}></i>
+      {#if splashes && (phase === 'splashing' || phase === 'gone')}
         {#each DROPLETS as [run, rise, big], i (i)}<i class="droplet" style="--run: {run}px; --rise: {rise}px; --big: {big}px"></i>{/each}
       {/if}
     {/key}
     {#if !loose}<i class={['edge', spot.side]}></i><i class={['foot', spot.side]}></i>{/if}
     {#if near}<i class={['edge', near.side]} style:--gap="{near.gap}px"></i><i class={['swell', near.side]} style:--gap="{near.gap}px" style:--swell={near.swell}></i>{/if}
   </div>
-  <div class={['inside', { splat: phase === 'splashing' }]}>
+  <div class={['inside', { splat: splashes && phase === 'splashing' }]}>
   {#if cover}<img class="glow" src={cover} alt="" />{/if}
 
   <div class="closed" aria-hidden={open}>

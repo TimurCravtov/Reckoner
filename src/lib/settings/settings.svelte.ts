@@ -6,6 +6,8 @@ export type Column = SortKey
 const defaults = {
   theme: (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') as 'light' | 'dark',
   animations: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  /** Whether the island splashes when it lands on a side or is removed. */
+  islandSplash: true,
   showHidden: false,
   /** Count every folder in the list, not only the one selected. */
   folderSizes: false,

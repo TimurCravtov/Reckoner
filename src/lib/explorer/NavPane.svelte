@@ -2,7 +2,7 @@
   import FileIcon, { type Kind } from '../ui/FileIcon.svelte'
   import { showMenu } from './actions.svelte'
   import { explorer } from './explorer.svelte'
-  import { grouped, HOME, kindOf, labelOf, PC, TASKS } from './places'
+  import { grouped, HOME, kindOf, labelOf, PC, SETTINGS, TASKS } from './places'
 
   const { folders, drives, clouds } = $derived(grouped(explorer.places))
 </script>
@@ -30,36 +30,51 @@
 {/snippet}
 
 <nav aria-label="Places">
-  {@render row(HOME, 'Home', 'home')}
-  <hr />
-  {#each folders as place (place.path)}
-    {@render row(place.path, labelOf(place), kindOf(place))}
-  {/each}
-  {#if clouds.length}
+  <div class="places">
+    {@render row(HOME, 'Home', 'home')}
     <hr />
-    {#each clouds as place (place.path)}
-      {@render row(place.path, place.name, kindOf(place))}
+    {#each folders as place (place.path)}
+      {@render row(place.path, labelOf(place), kindOf(place))}
     {/each}
-  {/if}
-  {#if drives.length}
+    {#if clouds.length}
+      <hr />
+      {#each clouds as place (place.path)}
+        {@render row(place.path, place.name, kindOf(place))}
+      {/each}
+    {/if}
+    {#if drives.length}
+      <hr />
+      {@render row(PC, PC, 'computer')}
+      {#each drives as drive (drive.path)}
+        <div class="inner">{@render row(drive.path, labelOf(drive), 'drive')}</div>
+      {/each}
+    {/if}
     <hr />
-    {@render row(PC, PC, 'computer')}
-    {#each drives as drive (drive.path)}
-      <div class="inner">{@render row(drive.path, labelOf(drive), 'drive')}</div>
-    {/each}
-  {/if}
-  <hr />
-  {@render row(TASKS, TASKS, 'tasks')}
+    {@render row(TASKS, TASKS, 'tasks')}
+  </div>
+  <div class="bottom">{@render row(SETTINGS, SETTINGS, 'settings')}</div>
 </nav>
 
 <style>
   nav {
     display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .places {
+    display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 1px;
-    height: 100%;
+    min-height: 0;
     padding: 8px 4px 8px 8px;
     overflow: auto;
+  }
+  /* Always in sight, however many places there are. */
+  .bottom {
+    flex: none;
+    padding: 4px 4px 0 8px;
   }
   button {
     display: flex;
@@ -114,7 +129,8 @@
     border-top: 1px solid var(--line);
   }
   @media (max-width: 760px) {
-    nav {
+    .places,
+    .bottom {
       padding-right: 0;
     }
     span {
