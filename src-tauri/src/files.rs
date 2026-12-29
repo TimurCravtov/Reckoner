@@ -130,6 +130,15 @@ pub fn open_file(app: tauri::AppHandle, path: String) -> Result<(), String> {
     app.opener().open_path(crate::zips::on_disk(path)?, None::<&str>).map_err(|e| format!("Cannot open the file: {e}"))
 }
 
+/// The first bytes of a file, for a preview.
+#[tauri::command(async)]
+pub fn read_start(path: PathBuf, most: u64) -> Result<tauri::ipc::Response, String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    fs::File::open(path).and_then(|file| file.take(most).read_to_end(&mut bytes)).map_err(|e| format!("Cannot read the file: {e}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 /// Links come from inside documents, so only those that open in a browser or a mail app are let through.
 fn is_safe_link(url: &str) -> bool {
     let url = url.to_ascii_lowercase();

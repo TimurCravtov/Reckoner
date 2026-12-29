@@ -117,7 +117,7 @@ For the phone, see [`docs/android.md`](docs/android.md).
 | `src/` | The Svelte client |
 | `src/lib/backend` | The calls into Rust |
 | `src/lib/explorer` | The toolbar, sidebar, tabs, file list, jobs and navigation |
-| `src/lib/preview` | The picture and PDF preview panel |
+| `src/lib/preview` | The preview panel |
 | `src/lib/isle` | The island at the edge of the screen |
 | `src/lib/tasks` | The task manager |
 | `src/lib/platform` | What differs on a phone |

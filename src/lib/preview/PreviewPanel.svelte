@@ -10,22 +10,30 @@
   import FileIcon from '../ui/FileIcon.svelte'
   import Icon from '../ui/Icon.svelte'
   import { time } from '../ui/motion'
+  import HtmlView from './HtmlView.svelte'
   import ImageView from './ImageView.svelte'
   import { shownAs } from './kinds'
   import PdfView from './PdfView.svelte'
   import { preview } from './preview.svelte'
+  import TextView from './TextView.svelte'
+  import VideoView from './VideoView.svelte'
 
   const entry = $derived(explorer.active?.selection)
   const shown = $derived(entry && !entry.isDir ? shownAs(entry.name) : null)
   // With the time it was changed, or the old picture would be shown after an edit.
   let src = $state('')
+  /** Where the file is. */
+  let disk = $state('')
   let failed = $state('')
 
   $effect(() => {
-    src = failed = ''
+    src = disk = failed = ''
     if (!entry || !shown) return
     const { path, modified } = entry
-    const show = (path: string) => (src = `${convertFileSrc(path)}?${modified ?? 0}`)
+    const show = (path: string) => {
+      disk = path
+      src = `${convertFileSrc(path)}?${modified ?? 0}`
+    }
     if (!explorer.active?.zip) return void show(path)
     let gone = false
     fileOnDisk(path).then((copy) => gone || show(copy), (e) => gone || (failed = String(e)))
@@ -50,6 +58,12 @@
         <ImageView {src} name={entry.name} />
       {:else if entry && shown === 'pdf'}
         <PdfView {src} />
+      {:else if entry && shown === 'text'}
+        <TextView path={disk} />
+      {:else if entry && shown === 'html'}
+        <HtmlView path={disk} name={entry.name} />
+      {:else if entry && shown === 'video'}
+        <VideoView {src} />
       {:else if entry}
         <div class="about">
           <FileIcon kind={entry.isDir ? 'folder' : category(entry.name)} size={72} />
@@ -57,7 +71,7 @@
           <p>{date(entry.modified)}</p>
         </div>
       {:else}
-        <div class="about"><p>Select a picture or a PDF to see it here.</p></div>
+        <div class="about"><p>Select a picture, video, PDF, web page or text file to see it here.</p></div>
       {/if}
     {/key}
   </div>

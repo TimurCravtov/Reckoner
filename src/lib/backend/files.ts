@@ -46,6 +46,9 @@ export const searchFiles = (id: number, groups: string[][], query: string, hidde
 /** Where the file can be read: a copy, if it is in a ZIP. */
 export const fileOnDisk = (path: string) => invoke<string>('file_on_disk', { path })
 
+/** The first bytes of a file. */
+export const readStart = async (path: string, most: number) => new Uint8Array(await invoke<ArrayBuffer>('read_start', { path, most }))
+
 export const listDir = (path: string) => invoke<Listing>('list_dir', { path })
 export const createFolder = (dir: string, name: string) => invoke<void>('create_folder', { dir, name })
 export const renameEntry = (path: string, name: string) => invoke<void>('rename_entry', { path, name })

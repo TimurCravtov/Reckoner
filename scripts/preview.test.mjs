@@ -1,16 +1,42 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { shownAs } from '../src/lib/preview/kinds.ts'
+import { folderAddress, harmless, textOf } from '../src/lib/preview/text.ts'
 import { fitted, held, MOST, WHOLE, zoomedAt } from '../src/lib/preview/panZoom.ts'
 
 const frame = { width: 200, height: 100 }
 
-test('images and PDFs can be shown, others not', () => {
+test('each kind of file is shown its own way, others not', () => {
   assert.equal(shownAs('a.PNG'), 'image')
   assert.equal(shownAs('a.svg'), 'image')
   assert.equal(shownAs('a.b.pdf'), 'pdf')
-  assert.equal(shownAs('a.txt'), null)
+  assert.equal(shownAs('a.txt'), 'text')
+  assert.equal(shownAs('.gitignore'), 'text')
+  assert.equal(shownAs('LICENSE'), 'text')
+  assert.equal(shownAs('a.HTM'), 'html')
+  assert.equal(shownAs('a.mp4'), 'video')
+  assert.equal(shownAs('a.exe'), null)
   assert.equal(shownAs('png'), null)
+})
+
+test('text is read in the way it was written', () => {
+  const bytes = (...b) => new Uint8Array(b)
+  assert.equal(textOf(new TextEncoder().encode('žluťoučký')), 'žluťoučký')
+  assert.equal(textOf(bytes(0xff, 0xfe, 0x68, 0, 0x69, 0)), 'hi')
+  assert.equal(textOf(bytes(0x63, 0x61, 0x66, 0xe9)), 'café')
+  assert.equal(textOf(bytes(0x4d, 0x5a, 0, 1)), null)
+  // Cut in the middle of a letter.
+  assert.equal(textOf(bytes(0x61, 0xc5), false), 'a')
+  assert.equal(textOf(bytes()), '')
+})
+
+test('a page keeps to its own folder', () => {
+  const folder = folderAddress('http://asset.localhost/', "C:\\my files\\it's\\a.html")
+  assert.equal(folder, 'http://asset.localhost/C%3A/my%20files/it%27s/')
+  const page = harmless('<!-- hi --><!DOCTYPE html><p>x</p>', folder)
+  assert.match(page, /^<!-- hi --><!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none';/)
+  assert.ok(page.endsWith('<p>x</p>') && page.indexOf('<base') < page.indexOf('<p>'))
+  assert.match(harmless('<img src=a.png>', folder), /^<meta/)
 })
 
 test('a picture is made to fit, but only a drawing is blown up', () => {

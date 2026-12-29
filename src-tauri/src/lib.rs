@@ -72,6 +72,7 @@ pub fn run() {
             files::delete_entry,
             files::open_file,
             files::open_link,
+            files::read_start,
             #[cfg(desktop)]
             device::device_look,
             #[cfg(desktop)]
