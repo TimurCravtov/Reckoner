@@ -7,6 +7,8 @@ export interface Style {
   transparency: number
   /** How strongly the cover of what plays colours it while it is open, in percent. */
   cover: number
+  /** How much a bright cover is darkened for that, in percent: at 0 not at all, at 100 it is black. */
+  darken: number
   /** As in "#b8d0e9". */
   accent: string
   /** The most apps it shows in its line. */
@@ -22,16 +24,16 @@ export interface Style {
   splash: boolean
 }
 
-export const USUAL: Style = { background: '#000000', transparency: 0, cover: 35, accent: '#b8d0e9', apps: 6, size: 100, date: true, music: true, songs: true, splash: true }
+export const USUAL: Style = { background: '#000000', transparency: 0, cover: 35, darken: 80, accent: '#b8d0e9', apps: 6, size: 100, date: true, music: true, songs: true, splash: true }
 
 /** From, to, and in steps of. With more, its text could not be read on a window, or with a cover, of the same colour. */
-export const LIMITS = { transparency: [0, 70, 5], cover: [0, 50, 5], apps: [0, 10, 1], size: [80, 140, 5] } as const
+export const LIMITS = { transparency: [0, 70, 5], cover: [0, 50, 5], darken: [0, 100, 5], apps: [0, 10, 1], size: [80, 140, 5] } as const
 
 /** What was saved, with the usual for all that is missing or makes no sense. */
 export function styleFrom(saved: unknown): Style {
   const from = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>
   const style: Style = { ...USUAL }
-  for (const key of ['transparency', 'cover', 'apps', 'size'] as const) {
+  for (const key of ['transparency', 'cover', 'darken', 'apps', 'size'] as const) {
     const value = from[key]
     if (typeof value === 'number' && Number.isFinite(value)) style[key] = Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], Math.round(value)))
   }
@@ -52,13 +54,15 @@ export function inkOn(colour: string): '#141414' | '#ffffff' {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.18 ? '#141414' : '#ffffff'
 }
 
-/** The brightest a cover may be behind white text, from 0 to 1. */
-const BRIGHTEST = 0.2
-
-/** What to multiply a cover's brightness by, so that a bright one leaves the island dark. Takes its pixels, as RGBA. */
-export function dimFor(pixels: ArrayLike<number>): number {
+/** How bright a picture is, from 0 to 1. Takes its pixels, as RGBA. */
+export function brightnessOf(pixels: ArrayLike<number>): number {
   let sum = 0
   for (let i = 0; i + 3 < pixels.length; i += 4) sum += 0.299 * pixels[i]! + 0.587 * pixels[i + 1]! + 0.114 * pixels[i + 2]!
-  const mean = sum / (pixels.length / 4) / 255
-  return mean > BRIGHTEST ? BRIGHTEST / mean : 1
+  return sum / (pixels.length / 4) / 255
+}
+
+/** What to multiply a cover's brightness by, so that it is no brighter than `darken` allows. A darker one stays as it is. */
+export function dimFor(brightness: number, darken: number): number {
+  const most = 1 - darken / 100
+  return brightness > most ? most / brightness : 1
 }

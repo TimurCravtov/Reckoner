@@ -6,7 +6,7 @@
   import Switch from '../settings/Switch.svelte'
   import Icon from '../ui/Icon.svelte'
   import { holdEditing, restyle, style } from './chosen.svelte'
-  import { LIMITS, USUAL } from './style'
+  import { inkOn, LIMITS, USUAL } from './style'
   import { followIsland, island } from './there.svelte'
 
   const BACKGROUNDS = [USUAL.background, '#141414', '#262626', '#101a26', '#12211a', '#241318', '#1d1530', '#f2f2f2']
@@ -36,13 +36,14 @@
 
 <svelte:window onstorage={follow} onkeydown={(e) => e.key === 'Escape' && win.close()} oncontextmenu={(e) => e.preventDefault()} />
 
-{#snippet slider(what: keyof typeof LIMITS, label: string, note: string, shown: string)}
+{#snippet slider(what: keyof typeof LIMITS, label: string, note: string, shown: string, disabled = false)}
   {const [least, most, step] = $derived(LIMITS[what])}
   <label class="box">
     <span class="head"><span>{label}</span><output>{shown}</output></span>
     <small>{note}</small>
     <input
       type="range"
+      {disabled}
       min={least}
       max={most}
       {step}
@@ -82,6 +83,14 @@
   {@render colours('background', 'Background colour', 'Text turns dark on a light one', BACKGROUNDS)}
   {@render slider('transparency', 'Transparency', 'How much of what is behind it shows through', `${style.transparency}%`)}
   {@render slider('cover', 'Colours of the cover', 'How strongly the cover of the song tints it while it is open', style.cover ? `${style.cover}%` : 'Off')}
+  {const light = $derived(inkOn(style.background) !== '#ffffff')}
+  {@render slider(
+    'darken',
+    'Darken bright covers',
+    light ? 'Only for a dark background' : style.cover ? 'More keeps the island darker. Dark covers stay as they are' : 'Turn up the colours of the cover to use this',
+    style.darken ? `${style.darken}%` : 'Off',
+    light || !style.cover,
+  )}
 
   <h2>Look</h2>
   {@render colours('accent', 'Accent colour', 'For the logo, the music bars and what is turned on', ACCENTS)}
@@ -190,6 +199,9 @@
   }
   input[type='range']:hover::-webkit-slider-thumb {
     border-width: 3px;
+  }
+  .box:has(input:disabled) {
+    opacity: 0.5;
   }
   .colours {
     display: flex;

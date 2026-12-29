@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { along, appName, clock, shapeOf, spotAt, touching, windowFor } from '../src/lib/isle/shape.ts'
-import { dimFor, inkOn, styleFrom, USUAL } from '../src/lib/isle/style.ts'
+import { brightnessOf, dimFor, inkOn, styleFrom, USUAL } from '../src/lib/isle/style.ts'
 
 const area = { width: 1920, height: 1032 }
 const BUILDS = [{ scale: 1, apps: 6, date: true }, { scale: 0.8, apps: 0, date: false }, { scale: 1.4, apps: 10, date: true }]
@@ -49,16 +49,19 @@ test('more apps make it wider, open only, and a size changes all of it', () => {
 test('a saved look is taken over, but nothing in it that makes no sense', () => {
   assert.deepEqual(styleFrom(null), USUAL)
   assert.deepEqual(styleFrom({ splash: undefined }), USUAL)
-  assert.deepEqual(styleFrom({ transparency: 400, cover: -5, apps: -2, size: 'big', accent: 'red', background: '#12', date: 0 }), { ...USUAL, transparency: 70, cover: 0, apps: 0 })
+  assert.deepEqual(styleFrom({ transparency: 400, cover: -5, darken: 900, apps: -2, size: 'big', accent: 'red', background: '#12', date: 0 }), { ...USUAL, transparency: 70, cover: 0, darken: 100, apps: 0 })
   assert.deepEqual(styleFrom({ accent: '#FF8800', background: '#F2F2F2', splash: false }), { ...USUAL, accent: '#ff8800', background: '#f2f2f2', splash: false })
 })
 
 test('a bright cover is dimmed, a dark one is left alone', () => {
   const plain = (...rgb) => Array.from({ length: 16 }, () => [...rgb, 255]).flat()
-  assert.ok(Math.abs(dimFor(plain(255, 255, 255)) - 0.2) < 1e-9)
-  assert.ok(dimFor(plain(255, 220, 0)) < 0.3)
-  assert.equal(dimFor(plain(20, 30, 90)), 1)
-  assert.equal(dimFor(plain(0, 0, 0)), 1)
+  const dim = (darken, ...rgb) => dimFor(brightnessOf(plain(...rgb)), darken)
+  assert.ok(Math.abs(dim(80, 255, 255, 255) - 0.2) < 1e-9)
+  assert.ok(dim(80, 255, 220, 0) < 0.3)
+  assert.equal(dim(80, 20, 30, 90), 1)
+  assert.equal(dim(0, 255, 255, 255), 1)
+  assert.ok(dim(100, 255, 255, 255) < 1e-9)
+  assert.equal(dim(100, 0, 0, 0), 1)
 })
 
 test('what is on the accent colour can be read', () => {
