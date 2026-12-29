@@ -15,7 +15,7 @@
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
   import { DROP, lies, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
-  import { inkOn, partsOf } from './style'
+  import { dimFor, inkOn, partsOf } from './style'
 
   const build = $derived<Build>({ scale: style.size / 100, apps: style.apps, date: style.date })
   /** Which way it goes when it collapses: to its side. */
@@ -366,6 +366,16 @@
     if (!editing) leaving = window.setTimeout(shut, long)
   }
 
+  let dim = $state(0.2)
+
+  function measure(image: HTMLImageElement) {
+    const side = 16
+    const small = new OffscreenCanvas(side, side).getContext('2d')
+    if (!small) return
+    small.drawImage(image, 0, 0, side, side)
+    dim = dimFor(small.getImageData(0, 0, side, side).data)
+  }
+
   /** The window with its settings is open, and so is the island, to show what they do. */
   let editing = $state(false)
   /** But for a moment it closes, when something was changed that can only be seen then. */
@@ -502,7 +512,7 @@
     {#if near}<i class={['edge', near.side]} style:--gap="{near.gap}px"></i><i class={['swell', near.side]} style:--gap="{near.gap}px" style:--swell={near.swell}></i>{/if}
   </div>
   <div class={['inside', { splat: splashes && phase === 'splashing' }]}>
-  {#if cover}<img class="glow" src={cover} alt="" />{/if}
+  {#if cover}<img class="glow" src={cover} alt="" style:--dim={inkOn(style.background) === '#ffffff' ? dim : 1} onload={(e) => measure(e.currentTarget as HTMLImageElement)} />{/if}
 
   <div class="closed" aria-hidden={open}>
     {#if loose}
@@ -918,7 +928,7 @@
     width: 160%;
     height: 160%;
     object-fit: cover;
-    filter: blur(44px) saturate(1.5);
+    filter: blur(44px) saturate(1.5) brightness(var(--dim));
     opacity: 0;
     transition: opacity 500ms ease;
   }

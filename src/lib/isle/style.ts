@@ -51,3 +51,14 @@ export function inkOn(colour: string): '#141414' | '#ffffff' {
   const [red, green, blue] = partsOf(colour).map((part) => part ** 2.2) as [number, number, number]
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.18 ? '#141414' : '#ffffff'
 }
+
+/** The brightest a cover may be behind white text, from 0 to 1. */
+const BRIGHTEST = 0.2
+
+/** What to multiply a cover's brightness by, so that a bright one leaves the island dark. Takes its pixels, as RGBA. */
+export function dimFor(pixels: ArrayLike<number>): number {
+  let sum = 0
+  for (let i = 0; i + 3 < pixels.length; i += 4) sum += 0.299 * pixels[i]! + 0.587 * pixels[i + 1]! + 0.114 * pixels[i + 2]!
+  const mean = sum / (pixels.length / 4) / 255
+  return mean > BRIGHTEST ? BRIGHTEST / mean : 1
+}

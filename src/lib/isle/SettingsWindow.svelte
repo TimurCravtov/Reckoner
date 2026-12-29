@@ -81,7 +81,7 @@
   <h2>Background</h2>
   {@render colours('background', 'Background colour', 'Text turns dark on a light one', BACKGROUNDS)}
   {@render slider('transparency', 'Transparency', 'How much of what is behind it shows through', `${style.transparency}%`)}
-  {@render slider('cover', 'Colours of the cover', 'How strongly the cover of the song tints it while it is open. A white cover makes it lighter', style.cover ? `${style.cover}%` : 'Off')}
+  {@render slider('cover', 'Colours of the cover', 'How strongly the cover of the song tints it while it is open', style.cover ? `${style.cover}%` : 'Off')}
 
   <h2>Look</h2>
   {@render colours('accent', 'Accent colour', 'For the logo, the music bars and what is turned on', ACCENTS)}
