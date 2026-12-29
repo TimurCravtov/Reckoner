@@ -92,7 +92,7 @@
     height: 46px;
     overflow: hidden;
     border-radius: 11px;
-    background: #2a2a2a;
+    background: rgb(from var(--ink) r g b / 0.16);
     place-items: center;
     scale: 0.92;
     transition: scale 380ms cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -108,7 +108,7 @@
   .cover svg {
     width: 21px;
     fill: none;
-    stroke: #909090;
+    stroke: var(--faint);
     stroke-width: 1.8;
   }
   .words {
@@ -145,14 +145,14 @@
     transition: scale 200ms cubic-bezier(0.3, 1.8, 0.5, 1), background 120ms ease;
   }
   .buttons button:enabled:hover {
-    background: rgb(255 255 255 / 0.12);
+    background: rgb(from var(--ink) r g b / 0.12);
   }
   .buttons button:enabled:active {
     scale: 0.82;
   }
   .buttons svg {
     width: 17px;
-    fill: #fff;
+    fill: var(--ink);
   }
   .buttons .main svg {
     width: 23px;
@@ -175,7 +175,7 @@
   input::-webkit-slider-runnable-track {
     height: 5px;
     border-radius: 3px;
-    background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.22) var(--done));
+    background: linear-gradient(90deg, var(--ink) var(--done), rgb(from var(--ink) r g b / 0.22) var(--done));
     transition: height 140ms ease;
   }
   input:enabled:hover::-webkit-slider-runnable-track {

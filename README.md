@@ -66,7 +66,7 @@ programs in one window, with tabs, split view, side-panel previews and ZIP suppo
 - **Island (Windows):** a small pill at the edge of the screen with the time, or the music that plays in any app. Click it
   to play, pause, skip or seek, to start your favorite apps, to run your own Go, Python and Bash scripts, and to set Wi-Fi, Bluetooth, sound and brightness. Drag it to any edge of any screen, or onto the **×** to
   remove it; the button beside Reckoner's name or **Settings** brings it back. Right-click it for its own settings:
-  transparency, accent colour, size, how many apps it shows, and what it shows while it is closed.
+  background, transparency, accent colour, size, how many apps it shows, and what it shows while it is closed.
   It hides during full-screen films and games.
 - **Always ready (Windows):** `Win + Alt + E` opens Reckoner from anywhere. Closing the window leaves it in the tray so
   the shortcut keeps working without keeping the window in memory; right-click the tray icon to turn the shortcut off,

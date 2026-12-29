@@ -15,7 +15,7 @@
   import Player from './Player.svelte'
   import Scripts from './Scripts.svelte'
   import { DROP, lies, openSize, shapeOf, sides, spotAt, touching, windowFor, type Build, type Page, type Size, type Spot } from './shape'
-  import { inkOn } from './style'
+  import { inkOn, partsOf } from './style'
 
   const build = $derived<Build>({ scale: style.size / 100, apps: style.apps, date: style.date })
   /** Which way it goes when it collapses: to its side. */
@@ -461,11 +461,11 @@
 
 <svelte:window bind:innerWidth bind:innerHeight />
 
-<!-- What makes it water: everything black is blurred and then cut off sharply, so that what comes close runs together. -->
+<!-- What makes it water: everything is blurred and then cut off sharply, so that what comes close runs together. It gets its colour here. -->
 <svg class="filters" aria-hidden="true">
   <filter id="water" color-interpolation-filters="sRGB">
     <feGaussianBlur stdDeviation="6" />
-    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 24 -11" />
+    <feColorMatrix values="{partsOf(style.background).map((part) => `0 0 0 0 ${part}`).join('  ')}  0 0 0 24 -11" />
   </filter>
 </svg>
 
@@ -479,6 +479,9 @@
   style="{place}; width: {shape.width}px; height: {shape.height}px"
   style:--tint={style.accent}
   style:--on-tint={inkOn(style.accent)}
+  style:--back={style.background}
+  style:--ink={inkOn(style.background)}
+  style:--cover={style.cover / 100}
   style:--clear={style.transparency / 100}
   style:--scale={build.scale}
   onpointerdown={press}
@@ -598,10 +601,11 @@
     --spring: cubic-bezier(0.3, 1.32, 0.45, 1);
     --round: calc(17px * var(--scale));
     position: fixed;
-    color: #fff;
-    /* What is behind it may be white. */
-    text-shadow: 0 0 3px rgb(0 0 0 / var(--clear)), 0 0 2px rgb(0 0 0 / var(--clear));
-    --faint: color-mix(in srgb, #a3a3a3, #fff calc(var(--clear) * 130%));
+    color: var(--ink);
+    /* What is behind it may be of the colour of its text. */
+    text-shadow: 0 0 3px rgb(from var(--back) r g b / var(--clear)), 0 0 2px rgb(from var(--back) r g b / var(--clear));
+    --soft: color-mix(in srgb, var(--ink) 85%, var(--back));
+    --faint: color-mix(in srgb, var(--ink) calc(64% + var(--clear) * 50%), var(--back));
     touch-action: none;
     /* Past its size and back, like something on a spring. */
     transition: width 460ms var(--spring), height 460ms var(--spring), scale 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -659,7 +663,7 @@
     --around: 110px;
     position: absolute;
     inset: calc(-1 * var(--around));
-    filter: url(#water) drop-shadow(0 0 0.6px rgb(255 255 255 / 0.45));
+    filter: url(#water) drop-shadow(0 0 0.6px rgb(from var(--ink) r g b / 0.45));
     opacity: calc(1 - var(--clear));
     pointer-events: none;
   }
@@ -919,7 +923,7 @@
     transition: opacity 500ms ease;
   }
   .open .glow {
-    opacity: 0.34;
+    opacity: var(--cover);
   }
   .closed,
   .opened {
@@ -1120,12 +1124,12 @@
     height: 32px;
     padding: 0;
     border-radius: 9px;
-    background: rgb(255 255 255 / 0.08);
+    background: rgb(from var(--ink) r g b / 0.08);
     place-items: center;
     transition: scale 220ms cubic-bezier(0.3, 1.8, 0.5, 1), background 120ms ease;
   }
   .apps button:enabled:hover {
-    background: rgb(255 255 255 / 0.17);
+    background: rgb(from var(--ink) r g b / 0.17);
     scale: 1.12;
   }
   .apps button:enabled:active {
@@ -1157,12 +1161,12 @@
     height: 20px;
     padding: 0 8px;
     border-radius: 10px;
-    background: rgb(255 255 255 / 0.1);
-    color: #d8d8d8;
+    background: rgb(from var(--ink) r g b / 0.1);
+    color: var(--soft);
     font-size: 11px;
   }
   .pill:enabled:hover {
-    background: rgb(255 255 255 / 0.2);
+    background: rgb(from var(--ink) r g b / 0.2);
   }
   .fold {
     display: grid;
@@ -1190,7 +1194,7 @@
     gap: 2px;
     padding: 2px;
     border-radius: 12px;
-    background: rgb(255 255 255 / 0.08);
+    background: rgb(from var(--ink) r g b / 0.08);
   }
   .tabs button {
     display: grid;
@@ -1203,11 +1207,11 @@
     transition: background 200ms ease, color 200ms ease;
   }
   .tabs button:enabled:hover {
-    background: rgb(255 255 255 / 0.1);
+    background: rgb(from var(--ink) r g b / 0.1);
   }
   .tabs button[aria-selected='true'] {
-    background: rgb(255 255 255 / 0.22);
-    color: #fff;
+    background: rgb(from var(--ink) r g b / 0.22);
+    color: var(--ink);
   }
   .tabs svg {
     width: 14px;
@@ -1224,7 +1228,7 @@
     margin: 0 -8px;
     overflow: auto;
     align-content: start;
-    scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+    scrollbar-color: rgb(from var(--ink) r g b / 0.3) transparent;
     scrollbar-width: thin;
   }
   .choices button {
@@ -1237,7 +1241,7 @@
     text-align: left;
   }
   .choices button:enabled:hover {
-    background: rgb(255 255 255 / 0.1);
+    background: rgb(from var(--ink) r g b / 0.1);
   }
   .choices span {
     flex: 1;

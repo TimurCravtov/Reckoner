@@ -49,8 +49,8 @@ test('more apps make it wider, open only, and a size changes all of it', () => {
 test('a saved look is taken over, but nothing in it that makes no sense', () => {
   assert.deepEqual(styleFrom(null), USUAL)
   assert.deepEqual(styleFrom({ splash: undefined }), USUAL)
-  assert.deepEqual(styleFrom({ transparency: 400, apps: -2, size: 'big', accent: 'red', date: 0 }), { ...USUAL, transparency: 70, apps: 0 })
-  assert.deepEqual(styleFrom({ accent: '#FF8800', splash: false }), { ...USUAL, accent: '#ff8800', splash: false })
+  assert.deepEqual(styleFrom({ transparency: 400, cover: -5, apps: -2, size: 'big', accent: 'red', background: '#12', date: 0 }), { ...USUAL, transparency: 70, cover: 0, apps: 0 })
+  assert.deepEqual(styleFrom({ accent: '#FF8800', background: '#F2F2F2', splash: false }), { ...USUAL, accent: '#ff8800', background: '#f2f2f2', splash: false })
 })
 
 test('what is on the accent colour can be read', () => {

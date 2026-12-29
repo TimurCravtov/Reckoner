@@ -9,7 +9,8 @@
   import { LIMITS, USUAL } from './style'
   import { followIsland, island } from './there.svelte'
 
-  const COLOURS = [USUAL.accent, '#ffffff', '#60cdff', '#7ee0a8', '#ffd166', '#ff9e6d', '#ff8fa8', '#c5a3ff']
+  const BACKGROUNDS = [USUAL.background, '#141414', '#262626', '#101a26', '#12211a', '#241318', '#1d1530', '#f2f2f2']
+  const ACCENTS = [USUAL.accent, '#ffffff', '#60cdff', '#7ee0a8', '#ffd166', '#ff9e6d', '#ff8fa8', '#c5a3ff']
 
   const win = getCurrentWindow()
   let animations = $state(true)
@@ -31,7 +32,6 @@
   onMount(holdEditing)
 
   const usual = $derived((Object.keys(USUAL) as (keyof typeof USUAL)[]).every((key) => style[key] === USUAL[key]))
-  const own = $derived(!COLOURS.includes(style.accent))
 </script>
 
 <svelte:window onstorage={follow} onkeydown={(e) => e.key === 'Escape' && win.close()} oncontextmenu={(e) => e.preventDefault()} />
@@ -53,6 +53,21 @@
   </label>
 {/snippet}
 
+{#snippet colours(what: 'background' | 'accent', label: string, note: string, choices: string[])}
+  <div class="box" role="group" aria-label={label}>
+    <span class="head"><span>{label}</span></span>
+    <small>{note}</small>
+    <div class="colours">
+      {#each choices as colour (colour)}
+        <button class="colour" title={colour} aria-label={colour} aria-pressed={style[what] === colour} style:--colour={colour} onclick={() => restyle({ [what]: colour })}></button>
+      {/each}
+      <label class={['colour', 'any', { own: !choices.includes(style[what]) }]} title="Another colour" style:--colour={style[what]}>
+        <input type="color" aria-label="{label}: another" value={style[what]} oninput={(e) => restyle({ [what]: e.currentTarget.value })} />
+      </label>
+    </div>
+  </div>
+{/snippet}
+
 <header data-tauri-drag-region>
   <span data-tauri-drag-region>Island settings</span>
   <button title="Close" aria-label="Close" onclick={() => win.close()}><Icon name="close" /></button>
@@ -63,20 +78,13 @@
     <Switch label="Show the island" note="Drag it to any edge of any screen" on={island.on} onclick={() => turnIsle(!island.on)} />
   {/if}
 
-  <h2>Look</h2>
+  <h2>Background</h2>
+  {@render colours('background', 'Background colour', 'Text turns dark on a light one', BACKGROUNDS)}
   {@render slider('transparency', 'Transparency', 'How much of what is behind it shows through', `${style.transparency}%`)}
-  <div class="box" role="group" aria-label="Accent colour">
-    <span class="head"><span>Accent colour</span></span>
-    <small>For the logo, the music bars and what is turned on</small>
-    <div class="colours">
-      {#each COLOURS as colour (colour)}
-        <button class="colour" title={colour} aria-label={colour} aria-pressed={style.accent === colour} style:--colour={colour} onclick={() => restyle({ accent: colour })}></button>
-      {/each}
-      <label class={['colour', 'any', { own }]} title="Another colour" style:--colour={style.accent}>
-        <input type="color" aria-label="Another colour" value={style.accent} oninput={(e) => restyle({ accent: e.currentTarget.value })} />
-      </label>
-    </div>
-  </div>
+  {@render slider('cover', 'Colours of the cover', 'How strongly the cover of the song tints it while it is open. A white cover makes it lighter', style.cover ? `${style.cover}%` : 'Off')}
+
+  <h2>Look</h2>
+  {@render colours('accent', 'Accent colour', 'For the logo, the music bars and what is turned on', ACCENTS)}
   {@render slider('size', 'Size', 'Of the whole island, open and closed', `${style.size}%`)}
 
   <h2>Apps</h2>

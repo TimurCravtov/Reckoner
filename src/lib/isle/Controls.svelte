@@ -102,11 +102,11 @@
     flex: 1;
     min-width: 0;
     border-radius: 13px;
-    background: rgb(255 255 255 / 0.08);
+    background: rgb(from var(--ink) r g b / 0.08);
     transition: background 200ms ease, scale 220ms cubic-bezier(0.3, 1.8, 0.5, 1);
   }
   .tile:hover {
-    background: rgb(255 255 255 / 0.13);
+    background: rgb(from var(--ink) r g b / 0.13);
   }
   .tile:has(.switch:active) {
     scale: 0.95;
@@ -149,8 +149,8 @@
     height: 24px;
     padding: 0;
     border-radius: 50%;
-    background: rgb(255 255 255 / 0.12);
-    color: #d8d8d8;
+    background: rgb(from var(--ink) r g b / 0.12);
+    color: var(--soft);
     place-items: center;
     transition: background 200ms ease, color 200ms ease;
   }
@@ -175,7 +175,7 @@
   }
   .more:enabled:hover,
   .output:enabled:hover {
-    background: rgb(255 255 255 / 0.16);
+    background: rgb(from var(--ink) r g b / 0.16);
   }
   .line {
     display: flex;
@@ -199,8 +199,8 @@
     height: 22px;
     padding: 0 5px 0 9px;
     border-radius: 11px;
-    background: rgb(255 255 255 / 0.08);
-    color: #d8d8d8;
+    background: rgb(from var(--ink) r g b / 0.08);
+    color: var(--soft);
     font-size: 11px;
   }
   .output span {
@@ -218,7 +218,7 @@
   input::-webkit-slider-runnable-track {
     height: 10px;
     border-radius: 5px;
-    background: linear-gradient(90deg, #fff var(--done), rgb(255 255 255 / 0.18) var(--done));
+    background: linear-gradient(90deg, var(--ink) var(--done), rgb(from var(--ink) r g b / 0.18) var(--done));
     transition: height 140ms ease;
   }
   input:hover::-webkit-slider-runnable-track {

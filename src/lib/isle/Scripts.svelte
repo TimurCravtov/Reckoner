@@ -48,7 +48,7 @@
   .list {
     min-height: 0;
     overflow: auto;
-    scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+    scrollbar-color: rgb(from var(--ink) r g b / 0.3) transparent;
     scrollbar-width: thin;
   }
   .line {
@@ -67,7 +67,7 @@
   }
   .line:hover .run,
   .add:enabled:hover {
-    background: rgb(255 255 255 / 0.1);
+    background: rgb(from var(--ink) r g b / 0.1);
   }
   .line:hover .run {
     padding-right: 34px;
@@ -78,8 +78,8 @@
     width: 24px;
     height: 20px;
     border-radius: 6px;
-    background: rgb(255 255 255 / 0.12);
-    color: #d8d8d8;
+    background: rgb(from var(--ink) r g b / 0.12);
+    color: var(--soft);
     font-size: 10px;
     font-weight: 600;
     place-items: center;
@@ -122,7 +122,7 @@
     opacity: 1;
   }
   .remove:enabled:hover {
-    background: rgb(255 255 255 / 0.16);
-    color: #fff;
+    background: rgb(from var(--ink) r g b / 0.16);
+    color: var(--ink);
   }
 </style>

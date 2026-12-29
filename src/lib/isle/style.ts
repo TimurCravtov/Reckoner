@@ -1,8 +1,12 @@
 // How the person wants the island to look. Nothing here knows about the page, so it can be tested on its own.
 
 export interface Style {
+  /** As in "#000000". Its text is dark on a light one. */
+  background: string
   /** How much of what is behind it shows through, in percent. */
   transparency: number
+  /** How strongly the cover of what plays colours it while it is open, in percent. */
+  cover: number
   /** As in "#b8d0e9". */
   accent: string
   /** The most apps it shows in its line. */
@@ -18,26 +22,32 @@ export interface Style {
   splash: boolean
 }
 
-export const USUAL: Style = { transparency: 0, accent: '#b8d0e9', apps: 6, size: 100, date: true, music: true, songs: true, splash: true }
+export const USUAL: Style = { background: '#000000', transparency: 0, cover: 35, accent: '#b8d0e9', apps: 6, size: 100, date: true, music: true, songs: true, splash: true }
 
-/** From, to, and in steps of. More transparent, its white text could not be read on a white window. */
-export const LIMITS = { transparency: [0, 70, 5], apps: [0, 10, 1], size: [80, 140, 5] } as const
+/** From, to, and in steps of. With more, its text could not be read on a window, or with a cover, of the same colour. */
+export const LIMITS = { transparency: [0, 70, 5], cover: [0, 50, 5], apps: [0, 10, 1], size: [80, 140, 5] } as const
 
 /** What was saved, with the usual for all that is missing or makes no sense. */
 export function styleFrom(saved: unknown): Style {
   const from = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>
   const style: Style = { ...USUAL }
-  for (const key of ['transparency', 'apps', 'size'] as const) {
+  for (const key of ['transparency', 'cover', 'apps', 'size'] as const) {
     const value = from[key]
     if (typeof value === 'number' && Number.isFinite(value)) style[key] = Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], Math.round(value)))
   }
   for (const key of ['date', 'music', 'songs', 'splash'] as const) if (typeof from[key] === 'boolean') style[key] = from[key]
-  if (typeof from.accent === 'string' && /^#[0-9a-f]{6}$/i.test(from.accent)) style.accent = from.accent.toLowerCase()
+  for (const key of ['background', 'accent'] as const) {
+    const colour = from[key]
+    if (typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour)) style[key] = colour.toLowerCase()
+  }
   return style
 }
 
+/** Red, green and blue, from 0 to 1. */
+export const partsOf = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16) / 255) as [number, number, number]
+
 /** What can be read on this colour: nearly black, or white. */
-export function inkOn(colour: string): string {
-  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => (parseInt(colour.slice(at, at + 2), 16) / 255) ** 2.2)
+export function inkOn(colour: string): '#141414' | '#ffffff' {
+  const [red, green, blue] = partsOf(colour).map((part) => part ** 2.2) as [number, number, number]
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.18 ? '#141414' : '#ffffff'
 }
